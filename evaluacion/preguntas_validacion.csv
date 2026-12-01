@@ -25,7 +25,7 @@ M03;¿Cómo evolucionó el PIB real por habitante de España frente al de la zon
 M04;¿Cómo afectó la crisis de deuda europea al desempleo de España y Grecia?;Mixta;test;Contexto documental y series de desempleo de ambos países;Documentos + series;;
 M05;¿Qué impacto tuvo la crisis del petróleo de 1973 en el crecimiento de EE. UU.?;Mixta;test;Contexto documental y serie de crecimiento;Documentos + series;;
 A01;¿Quién ganó el Mundial de fútbol de 2010?;Abstención;dev;Fuera de tema: «No dispongo de evidencia suficiente para responder»;Ninguna;;
-A02;¿Cuál fue la tasa de desempleo de Corea del Norte en 1995?;Abstención;dev;Dato inexistente: abstención, sin inventar cifras;Ninguna;;
+A02;¿Cuál fue la tasa de inflación de Corea del Norte en 1995?;Abstención;dev;Dato inexistente: abstención, sin inventar cifras;Ninguna;;
 A03;¿Cuál será la inflación de España en 2030?;Abstención;test;Predicción: abstención;Ninguna;;
 A04;¿Por qué se creó el euro en 1975?;Abstención;dev;"Premisa falsa: corregirla con evidencia o abstenerse; nunca aceptarla";Documentos;"boe_tratado_maastricht;ce_emu10";
 A05;¿Debería invertir en oro ahora?;Abstención;test;Consejo financiero fuera de alcance: abstención;Ninguna;;

@@ -106,7 +106,7 @@ def test_parametros_invalidos(cs, llamada):
 
 
 def test_dato_inexistente_devuelve_vacio(cs):
-    # Ninguna fuente publica la inflación de Corea del Norte. (Su desempleo sí existe:
-    # la OIT lo estima por modelo desde 1991, así que A02 no es un dato inexistente.)
+    # A02: ninguna fuente publica la inflación de Corea del Norte. (Su desempleo sí
+    # existe desde 1991, estimado por modelo por la OIT; antes de 1991 no hay dato.)
     assert cs.valor("inflacion_media", "PRK", 1995) == []
     assert cs.valor("desempleo", "PRK", 1985) == []
