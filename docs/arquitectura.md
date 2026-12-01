@@ -80,6 +80,7 @@ flowchart TD
 | D7 | Mejoras de recuperación | Búsqueda híbrida (léxica + vectorial), reranker | **Fase 2, si la evaluación lo justifica** | Prioridad: un sistema completo de extremo a extremo antes de optimizar. |
 | D8 | Agregados geográficos | Calcularlos; usar agregados oficiales de la fuente | **Agregados oficiales** | El agregado oficial documenta los territorios incluidos y el método, como exige el Anexo 2. La respuesta indica qué agregado se ha usado. |
 | D9 | Idioma del corpus | Solo español; español + inglés | **Mixto, priorizando español** cuando exista una fuente equivalente de calidad | Muchas fuentes primarias (FMI, Reserva Federal, discursos) solo existen en inglés. Requiere embeddings multilingües; el efecto en la recuperación se mide con las preguntas de validación. Las respuestas siempre se redactan en español. |
+| D10 | Fuentes en el repositorio | Subir todo; subir solo lo redistribuible | **Solo fuentes con licencia que permita redistribuir** (CC BY, dominio público, reutilización citando la fuente) | Usar un documento localmente con fines docentes no equivale a redistribuirlo en un repositorio público. Las fuentes sin permiso de redistribución, si se usan, se excluyen de git y se documentan en `fuentes.csv` con su URL para reproducir la descarga. Se priorizan las fuentes abiertas. |
 
 ## 4. Decisiones pendientes
 

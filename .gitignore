@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ── Proyecto economic-rag ──
+# Fuentes sin permiso de redistribución (decisión D10): documentadas en data/fuentes.csv
+data/raw/no_redistribuible/*
+!data/raw/no_redistribuible/.gitkeep
+# Artefactos regenerables por la ingesta (BD SQLite, índice Chroma)
+data/generado/*
+!data/generado/.gitkeep
+# Ficheros temporales de Office
+~$*
