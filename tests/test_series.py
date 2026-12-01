@@ -12,15 +12,12 @@ import pandas as pd
 import pytest
 
 from src.config import RAW
-from src.series.__main__ import construir
 from src.series.catalogo import INDICADORES
 
 
 @pytest.fixture(scope="module")
-def db(tmp_path_factory):
-    ruta = tmp_path_factory.mktemp("series") / "series.sqlite"
-    construir(ruta)
-    conexion = sqlite3.connect(ruta)
+def db(ruta_series):
+    conexion = sqlite3.connect(ruta_series)
     yield conexion
     conexion.close()
 
