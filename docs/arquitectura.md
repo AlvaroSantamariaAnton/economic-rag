@@ -75,12 +75,30 @@ flowchart TD
 | D2 | Base vectorial | Chroma, FAISS | **Chroma** | Persistente, admite filtros por metadatos y permite trasladar el índice ya calculado a otro equipo. |
 | D3 | Consulta de cifras | SQL generado por el LLM; extracción de parámetros + plantillas SQL | **Plantillas SQL** | Un LLM pequeño genera SQL poco fiable. Las plantillas garantizan resultados reproducibles y auditables. |
 | D4 | Selección de ruta | Reglas por palabras clave; LLM con salida JSON | **LLM + validación por código** | Las preguntas de la demo son desconocidas y las reglas fijas no generalizan. El código valida lo que el LLM extrae. |
-| D5 | Fragmentación | 75 palabras (ejemplo); ~250–400 palabras respetando párrafos | **~300 palabras con solapamiento** (inicial) | Fragmentos muy cortos pierden las explicaciones causales. El tamaño final se ajustará mediante evaluación. |
-| D6 | Modelo de embeddings | MiniLM multilingüe, multilingual-e5, bge-m3 | **Pendiente** | Se decidirá comparando la recuperación con las preguntas de validación. |
+| D5 | Fragmentación | 75 palabras (ejemplo); ~250–400 palabras respetando párrafos | **~250 palabras con 50 de solapamiento, respetando frases** (inicial, configurable en `src/config.py`) | Fragmentos muy cortos pierden las explicaciones causales. El tamaño final se ajustará mediante evaluación. |
+| D6 | Modelo de embeddings | MiniLM multilingüe, multilingual-e5-large-instruct, bge-m3, Qwen3-Embedding-0.6B | **bge-m3** (fp16, máx. 1024 tokens) | Mejor recuperación en las preguntas dev (Hit@5 1,00; MRR 0,92), latencia baja y uso de VRAM asumible. Ver sección 3.1. |
 | D7 | Mejoras de recuperación | Búsqueda híbrida (léxica + vectorial), reranker | **Fase 2, si la evaluación lo justifica** | Prioridad: un sistema completo de extremo a extremo antes de optimizar. |
 | D8 | Agregados geográficos | Calcularlos; usar agregados oficiales de la fuente | **Agregados oficiales** | El agregado oficial documenta los territorios incluidos y el método, como exige el Anexo 2. La respuesta indica qué agregado se ha usado. |
 | D9 | Idioma del corpus | Solo español; español + inglés | **Mixto, priorizando español** cuando exista una fuente equivalente de calidad | Muchas fuentes primarias (FMI, Reserva Federal, discursos) solo existen en inglés. Requiere embeddings multilingües; el efecto en la recuperación se mide con las preguntas de validación. Las respuestas siempre se redactan en español. |
 | D10 | Fuentes en el repositorio | Subir todo; subir solo lo redistribuible | **Solo fuentes con licencia que permita redistribuir** (CC BY, dominio público, reutilización citando la fuente) | Usar un documento localmente con fines docentes no equivale a redistribuirlo en un repositorio público. Las fuentes sin permiso de redistribución, si se usan, se excluyen de git y se documentan en `fuentes.csv` con su URL para reproducir la descarga. Se priorizan las fuentes abiertas. |
+
+### 3.1 Evaluación de modelos de embeddings (D6)
+
+Comparativa con `python -m src.evaluacion.recuperacion` sobre las 12 preguntas del conjunto *dev* con fuentes relevantes etiquetadas (2.887 fragmentos de 18 documentos; RTX 3060 Ti, fp16). Detalle por pregunta en `evaluacion/resultados/`.
+
+| Modelo | Hit@5 | Recall@5 | MRR | Búsqueda (mediana) | Indexación | VRAM pico |
+|---|---|---|---|---|---|---|
+| paraphrase-multilingual-MiniLM-L12-v2 (ejemplo docente) | 0,92 | 0,65 | 0,83 | 13 ms | 2 s | 0,7 GB |
+| multilingual-e5-large-instruct | 0,42 | 0,27 | 0,29 | 23 ms | 28 s | 1,5 GB |
+| **bge-m3** | **1,00** | **0,79** | **0,92** | 24 ms | 29 s | 2,8 GB |
+| Qwen3-Embedding-0.6B | 0,92 | 0,70 | 0,85 | 62 ms | 87 s | 2,2 GB |
+
+Observaciones:
+
+- **Muestra pequeña.** La diferencia entre bge-m3 y Qwen3 es de una sola pregunta; ambos superan con claridad a la línea base. Se elige bge-m3 por resultados y por ser casi tres veces más rápido.
+- **Sesgo de idioma de e5.** Con preguntas en español recupera casi solo fragmentos en español (informes del Banco de España) aunque la respuesta esté en un documento en inglés. Se comprobó que no se debe a la media precisión (mismos resultados en fp32). Confirma el riesgo señalado en D9.
+- **El umbral de similitud no basta para abstenerse.** En bge-m3, la peor puntuación top-1 de una pregunta respondible (0,435) es inferior a la mejor de una pregunta de abstención (0,487). La abstención combinará un umbral bajo para los casos evidentes con la validación por código y la comprobación del LLM sobre las evidencias.
+- **Corpus desequilibrado.** Los informes del Banco de España aportan unas 490.000 de ~700.000 palabras, lo que favorece que aparezcan en el top-5.
 
 ## 4. Decisiones pendientes
 
@@ -88,7 +106,6 @@ flowchart TD
 |---|---|---|
 | LLM | Local con Ollama (modelo de ~7–8B por VRAM) o API gratuita | Pendiente de consulta con el profesor |
 | Interfaz | Aplicación web local: Streamlit, Gradio, Chainlit, FastAPI + frontend propio u otras | Pendiente de confirmar requisitos de interfaz y elegir tecnología |
-| Modelo de embeddings | Ver D6 | Pendiente de evaluación |
 
 ## 5. Despliegue y demostración
 

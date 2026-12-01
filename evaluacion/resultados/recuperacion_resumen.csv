@@ -1,0 +1,5 @@
+﻿modelo;nombre_hf;hit@5;recall@5;mrr;top1_media_etiquetadas;top1_min_etiquetadas;top1_max_abstencion;latencia_busqueda_ms;indexacion_s;vram_pico_gb
+minilm;sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2;0.917;0.653;0.83;0.711;0.587;0.652;13.1;1.9;0.67
+e5;intfloat/multilingual-e5-large-instruct;0.417;0.271;0.292;0.864;0.831;0.844;22.6;27.9;1.54
+bge-m3;BAAI/bge-m3;1.0;0.785;0.917;0.603;0.435;0.632;23.8;28.5;2.79
+qwen3;Qwen/Qwen3-Embedding-0.6B;0.917;0.701;0.847;0.659;0.542;0.698;61.5;87.4;2.18

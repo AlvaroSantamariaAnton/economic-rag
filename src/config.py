@@ -8,6 +8,10 @@ INVENTARIO = DATA / "fuentes.csv"
 RAW = DATA / "raw"
 GENERADO = DATA / "generado"
 FRAGMENTOS_JSONL = GENERADO / "fragmentos.jsonl"
+CHROMA_DIR = GENERADO / "chroma"
+
+# Recuperación
+TOP_K = 5
 
 # Fragmentación (decisión D5). Se ajustará junto con el modelo de embeddings (D6):
 # el fragmento no debe superar el límite de tokens del modelo.
