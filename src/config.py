@@ -9,6 +9,7 @@ RAW = DATA / "raw"
 GENERADO = DATA / "generado"
 FRAGMENTOS_JSONL = GENERADO / "fragmentos.jsonl"
 CHROMA_DIR = GENERADO / "chroma"
+SERIES_SQLITE = GENERADO / "series.sqlite"
 
 # Recuperación
 TOP_K = 5
