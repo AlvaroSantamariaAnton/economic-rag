@@ -2,6 +2,10 @@
 
 Los fragmentos pueden cruzar bloques (páginas o párrafos) para no partir un
 argumento en dos; cada fragmento registra el rango de bloques que abarca.
+
+Los títulos de sección («## Título», en los textos de Wikipedia) no forman
+parte del texto de los fragmentos: cada fragmento guarda en «seccion» el título
+de la sección en la que empieza, para poder citarla.
 """
 
 import re
@@ -11,6 +15,7 @@ from src.config import PALABRAS_MINIMAS_FRAGMENTO, PALABRAS_POR_FRAGMENTO, PALAB
 from src.ingesta.lectores import Bloque
 
 # Fin de frase: . ! ? seguidos de espacio y de un carácter que suele iniciar frase.
+_TITULO = re.compile(r"#{2,}\s+(.+)")
 _FIN_DE_FRASE = re.compile(r"(?<=[.!?…»\"”])\s+(?=[\"“«¿¡(\[]?[A-ZÁÉÍÓÚÑÜ0-9])")
 
 
@@ -24,6 +29,7 @@ class Fragmento:
     pagina_fin: int | None = None
     parrafo_inicio: int | None = None
     parrafo_fin: int | None = None
+    seccion: str | None = None
 
     def a_dict(self) -> dict:
         return asdict(self)
@@ -33,19 +39,27 @@ class Fragmento:
 class _Frase:
     bloque: int
     palabras: list[str]
+    seccion: str | None = None
 
 
 def _frases(bloques: list[Bloque], maximo: int) -> list[_Frase]:
-    """Divide los bloques en frases; las frases más largas que «maximo» se trocean."""
-    frases = []
+    """Divide los bloques en frases; las frases más largas que «maximo» se trocean.
+
+    Un bloque que es un título de sección no produce frases: cambia la sección
+    de las frases siguientes.
+    """
+    frases, seccion = [], None
     for numero, texto in bloques:
         plano = re.sub(r"\s+", " ", texto).strip()
         if not plano:
             continue
+        if titulo := _TITULO.fullmatch(plano):
+            seccion = titulo.group(1)
+            continue
         for frase in _FIN_DE_FRASE.split(plano):
             palabras = frase.split()
             for i in range(0, len(palabras), maximo):
-                frases.append(_Frase(numero, palabras[i:i + maximo]))
+                frases.append(_Frase(numero, palabras[i:i + maximo], seccion))
     return frases
 
 
@@ -96,6 +110,7 @@ def fragmentar(
             fuente_id=fuente_id,
             texto=" ".join(palabras),
             n_palabras=len(palabras),
+            seccion=frases[inicio].seccion,
             **ubicacion,
         ))
     return fragmentos

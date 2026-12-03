@@ -49,7 +49,7 @@ def metadatos(fragmento: dict, inventario: dict) -> dict:
         "temas": fuente.temas,
         "n_palabras": fragmento["n_palabras"],
     }
-    for campo in ("pagina_inicio", "pagina_fin", "parrafo_inicio", "parrafo_fin"):
+    for campo in ("pagina_inicio", "pagina_fin", "parrafo_inicio", "parrafo_fin", "seccion"):
         if fragmento.get(campo) is not None:
             datos[campo] = fragmento[campo]
     return datos

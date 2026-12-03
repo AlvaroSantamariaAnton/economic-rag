@@ -96,3 +96,16 @@ def test_ventanas_siempre_avanzan():
 
     rangos = ventanas([F(60), F(60), F(60)], tamano=50, solapamiento=100)
     assert rangos == [(0, 1), (1, 2), (2, 3)]
+
+
+def test_titulos_de_seccion_van_a_metadatos_y_no_al_texto():
+    bloques = [(1, "Introducción breve del artículo."), (2, "## Causas de la crisis"),
+               (3, "Primera causa, la deuda."), (4, "## Consecuencias"), (5, "Una consecuencia.")]
+    fragmentos = fragmentar("doc", bloques, "parrafo", tamano=4, solapamiento=0, minimo=1)
+    assert all("#" not in f.texto for f in fragmentos)
+    assert [f.seccion for f in fragmentos] == [None, "Causas de la crisis", "Consecuencias"]
+    assert fragmentos[1].parrafo_inicio == 3  # los títulos cuentan como párrafo del fichero
+
+
+def test_documento_sin_titulos_no_tiene_seccion():
+    assert all(f.seccion is None for f in fragmentar("doc", _bloques(10), "pagina", tamano=50, minimo=1))

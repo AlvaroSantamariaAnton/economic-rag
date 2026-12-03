@@ -18,11 +18,13 @@ class Resultado:
     @property
     def ubicacion(self) -> str:
         m = self.metadatos
+        partes = [f"sección «{m['seccion']}»"] if m.get("seccion") else []
         for tipo, etiqueta in (("pagina", "pág."), ("parrafo", "párr.")):
             if f"{tipo}_inicio" in m:
                 ini, fin = m[f"{tipo}_inicio"], m[f"{tipo}_fin"]
-                return f"{etiqueta} {ini}" if ini == fin else f"{etiqueta} {ini}–{fin}"
-        return ""
+                partes.append(f"{etiqueta} {ini}" if ini == fin else f"{etiqueta} {ini}–{fin}")
+                break
+        return ", ".join(partes)
 
 
 class Buscador:

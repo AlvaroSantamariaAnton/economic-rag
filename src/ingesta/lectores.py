@@ -5,10 +5,15 @@ Cada lector devuelve una lista de bloques (número, texto):
 - TXT: un bloque por párrafo (separados por líneas en blanco, empezando en 1).
 """
 
+import logging
 import re
 from pathlib import Path
 
 from pypdf import PdfReader
+
+# pypdf avisa en cada página de algunos PDF (OMC) de que le falta fontTools para
+# ciertas fuentes; el texto extraído es correcto, así que se ocultan esos avisos.
+logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 Bloque = tuple[int, str]
 
