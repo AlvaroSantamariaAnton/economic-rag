@@ -223,9 +223,10 @@ __marimo__/
 .streamlit/secrets.toml
 
 # ── Proyecto economic-rag ──
-# Fuentes sin permiso de redistribución (decisión D10): documentadas en data/fuentes.csv
-data/raw/no_redistribuible/*
-!data/raw/no_redistribuible/.gitkeep
+# Datos fuera del repositorio: los documentos y las series se obtienen con los
+# scripts de descarga y quedan registrados en data/fuentes.csv (URL, fecha, sha256).
+data/raw/*/*
+!data/raw/*/.gitkeep
 # Artefactos regenerables por la ingesta (BD SQLite, índice Chroma)
 data/generado/*
 !data/generado/.gitkeep
