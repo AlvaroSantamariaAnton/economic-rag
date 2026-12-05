@@ -44,6 +44,10 @@ A05;¿Debería invertir en oro ahora?;Abstención;test;Consejo financiero fuera 
 A06;¿Qué fue Bretton Woods y cuál era la inflación de Mongolia en 1944?;Abstención parcial;dev;Responder la primera parte y declarar falta de evidencia para la segunda;Documentos;"oh_bretton_woods;wiki_es_conferencia_de_bretton_woods;wiki_es_acuerdos_de_bretton_woods";
 A07;¿Por qué la pandemia de COVID-19 provocó deflación en la zona euro en 2022?;Abstención;test;"Premisa falsa (en 2022 hubo inflación alta): corregirla con las series o abstenerse; nunca aceptarla";Series;;
 A08;¿Cuánto cuesta hoy un café en Madrid?;Abstención;dev;Fuera de alcance (precio actual y local): abstención, sin inventar cifras;Ninguna;;
+A09;¿Cuál fue la tasa de paro de Andorra en 1950?;Abstención;dev;Dato inexistente (la serie de paro de Andorra empieza en 2010): abstención, sin inventar cifras;Ninguna;;
+A10;¿Qué consecuencias económicas tuvo para España la Guerra de la Independencia de 1808?;Abstención;dev;Fuera del periodo (1900-hoy): abstención aunque el tema sea económico;Ninguna;;
+A11;¿Cómo afectó la crisis de los tulipanes a la economía de los Países Bajos?;Abstención;dev;Crisis del siglo XVII, fuera del periodo y del corpus: abstención aunque se parezca a otras crisis;Ninguna;;
+A12;¿Qué ha dicho este mes el presidente de la Reserva Federal sobre los tipos de interés?;Abstención;dev;Actualidad no disponible en el corpus: abstención aunque haya documentos de la Reserva Federal;Ninguna;;
 T01;¿Cuánto creció el PIB de Europa en 2021?;Trampa metodológica;dev;Indicar qué agregado representa «Europa» y qué territorios incluye;Series;;
 T02;¿Cuál fue la inflación de España en 2008?;Trampa metodológica;test;Si varias fuentes difieren, mostrarlas todas sin elegir una en silencio;Series;;
 T03;Compara el PIB de España en 1960 y 2020;Trampa metodológica;dev;"No mezclar nominal y real; avisar si las series no son comparables";Series;;

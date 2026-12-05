@@ -20,6 +20,12 @@ CANDIDATOS_RERANKER = 30
 # Máximo de fragmentos de una misma fuente en el resultado, para que un solo
 # documento no ocupe todos los puestos.
 MAX_POR_FUENTE = 2
+# Umbral PROVISIONAL de la puntuación del reranker (0-1). Los fragmentos por debajo se
+# descartan antes de llegar al LLM. No decide por sí solo la abstención: si no queda
+# ningún fragmento ni hay series aplicables, la respuesta es la abstención.
+# Elegido con 35 preguntas dev (ver docs/arquitectura.md, sección 3.2); se revisará
+# al probar la consulta completa.
+UMBRAL_RERANKER = 0.5
 
 # Fragmentación (decisión D5). Se ajustará junto con el modelo de embeddings (D6):
 # el fragmento no debe superar el límite de tokens del modelo.

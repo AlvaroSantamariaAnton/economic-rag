@@ -9,7 +9,7 @@ El enunciado prioriza la **trazabilidad** (toda afirmación verificable en las f
 1. **Interpretar** la pregunta (tipo de consulta y parámetros).
 2. **Redactar** la respuesta a partir de las evidencias que le suministra la aplicación.
 
-La recuperación de documentos, la consulta de cifras, los cálculos, la decisión de abstenerse y la verificación de citas se resuelven mediante código determinista y reproducible. Se utiliza un único LLM en todo el flujo y no se realizan búsquedas web ni llamadas a APIs para recuperar información.
+La recuperación de documentos, la consulta de cifras, los cálculos, la decisión de abstenerse y la verificación de citas se resuelven mediante código determinista y reproducible. Se utiliza un único LLM en todo el flujo (OpenAI, por API; D11) y no se realizan búsquedas web ni llamadas a APIs para recuperar información: documentos y series se descargan antes, con scripts, y se consultan en local.
 
 ## 2. Visión general
 
@@ -115,22 +115,52 @@ Comparativa con `python -m src.evaluacion.recuperacion --modelos bge-m3 --varian
 
 Observaciones:
 
-- **Abstención.** Con similitud coseno, una pregunta fuera de alcance («¿Cuánto cuesta hoy un café en Madrid?», 0,541) puntúa más que una respondible (Tratado de Roma, 0,521): ningún umbral las separa. Con el reranker, las preguntas fuera del corpus quedan por debajo de 0,07 y casi todas las respondibles por encima de 0,9. El umbral se fijará cuando haya más preguntas de abstención en *dev* (de momento solo hay 3).
+- **Abstención.** Con similitud coseno, una pregunta fuera de alcance («¿Cuánto cuesta hoy un café en Madrid?», 0,541) puntúa más que una respondible (Tratado de Roma, 0,521): ningún umbral las separa. Con el reranker sí hay separación (ver 3.2.1).
 - **El umbral documental no decide la abstención de toda la respuesta.** Preguntas que se responden con series (M03, T03) tienen puntuaciones documentales bajas (0,3–0,4). El umbral solo descarta fragmentos; la respuesta se abstiene cuando no quedan ni documentos ni series aplicables.
 - **Límite por fuente.** Evita que un solo documento ocupe los 5 puestos y resuelve el único fallo (M03).
 - **Recall con reranker.** Baja porque el reranker prioriza lo que responde a la pregunta, no lo que trata el tema: en C17 («¿Qué es la estanflación…?») puntúa 0,999 la definición y 0,035 un ensayo general sobre la Gran Inflación que estaba etiquetado como relevante.
+
+#### 3.2.1 Umbral del reranker (provisional: 0,5)
+
+Evaluado con 7 preguntas *dev* de abstención sin fuentes relevantes (`recuperacion_resumen_bge-m3_63docs_abst7.csv`). Puntuación del mejor fragmento:
+
+| Puntuación | Preguntas | ¿Debe usar documentos? |
+|---|---|---|
+| 0,003 – 0,064 | A08 (café hoy), A09 (paro de Andorra en 1950), A02 (Corea del Norte), A01 (Mundial) | No |
+| 0,148 – 0,278 | A10 (Guerra de la Independencia, 1808), A11 (crisis de los tulipanes) | No |
+| 0,325 – 0,365 | T03, M03 | No los necesita: se responden con series |
+| 0,397 | A12 («¿Qué ha dicho este mes el presidente de la Reserva Federal…?») | No |
+| ≥ 0,694 | Todas las preguntas que necesitan documentos (mínimo: M02) | Sí |
+
+Se fija **0,5** en `src/config.py` (`UMBRAL_RERANKER`) como valor **provisional**: separa los dos grupos, pero el margen con A12 es de solo 0,1 y la muestra es pequeña. Se revisará al probar la consulta completa.
+
+Cómo se usa:
+
+- El umbral se aplica **a cada fragmento**: los que no lo superan no llegan al LLM. Una pregunta puede quedarse con 2 o 3 fragmentos en vez de 5.
+- **No decide por sí solo la abstención.** La respuesta se abstiene cuando no queda ningún fragmento y tampoco hay series aplicables; si queda evidencia para una parte, se responde esa parte y se declara la que falta.
+- **Las preguntas de actualidad o fuera del periodo** (A12, A10) deben detectarse en la interpretación (etapa 1): el tema puede estar en el corpus aunque la pregunta no se pueda responder con él.
+
+### 3.3 Decisiones aclaradas con el profesor (2026-12-02)
+
+| # | Decisión | Alternativas | Elección | Justificación |
+|---|---|---|---|---|
+| D11 | LLM | Local con Ollama (~7–8B por VRAM), API gratuita, API de pago | **API de pago de OpenAI, modelo de la gama *mini*** | Un modelo local de 7–8B es menos fiable al interpretar la pregunta en JSON y al redactar citando. La API se usa solo para las dos tareas del LLM (interpretar y redactar), nunca para recuperar información. La clave se lee de un fichero `.env` excluido de git. |
+| D12 | Interfaz | Streamlit, Gradio, Chainlit, FastAPI + frontend propio | **FastAPI + HTML/CSS/JS propio**, servido en local | Aplicación web local sin despliegue, como pide el profesor (descartó Streamlit). Permite mostrar a la vez respuesta, evidencias, tabla de cifras, gráficos y latencias. |
+
+Los modelos de embeddings y el reranker se ejecutan en local y no cuentan como el único LLM del flujo.
 
 ## 4. Decisiones pendientes
 
 | Decisión | Opciones | Estado |
 |---|---|---|
-| LLM | Local con Ollama (modelo de ~7–8B por VRAM) o API gratuita | Pendiente de consulta con el profesor |
-| Interfaz | Aplicación web local: Streamlit, Gradio, Chainlit, FastAPI + frontend propio u otras | Pendiente de confirmar requisitos de interfaz y elegir tecnología |
+| Modelo concreto de OpenAI | Modelos de la gama *mini* disponibles | Se fija al integrar el LLM, comparando calidad del JSON y coste |
+| Umbral del reranker | Valor entre la peor pregunta respondible y la mejor fuera del corpus | **Provisional: 0,5** (sección 3.2.1); se revisará con la consulta completa |
+| Enriquecimiento de fragmentos | Sin enriquecer; resumen y entidades por fragmento generados con el LLM | Sugerido por el profesor; se decidirá según la calidad de las respuestas |
 
 ## 5. Despliegue y demostración
 
 - La aplicación se ejecuta en el equipo de desarrollo (GPU NVIDIA) y se accede a la interfaz web desde otro equipo mediante una red privada (Tailscale).
-- **Plan alternativo**: reinstalación en los equipos del aula (GPU AMD). El LLM se ejecutaría con Ollama y los embeddings en CPU, trasladando el índice vectorial ya calculado.
+- **Plan alternativo**: reinstalación en los equipos del aula (GPU AMD), trasladando el índice vectorial y la base SQLite ya calculados. Los embeddings de la pregunta y el reranker se ejecutarían en CPU (más lento); el LLM no cambia porque se usa por API.
 
 ## 6. Alcance
 
