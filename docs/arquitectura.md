@@ -84,7 +84,7 @@ flowchart TD
 
 ### 3.1 Evaluación de modelos de embeddings (D6)
 
-Comparativa con `python -m src.evaluacion.recuperacion` sobre las 12 preguntas del conjunto *dev* con fuentes relevantes etiquetadas (2.887 fragmentos de 18 documentos; RTX 3060 Ti, fp16). Detalle por pregunta en `evaluacion/resultados/`.
+Comparativa con `python -m src.evaluacion.recuperacion` sobre las 12 preguntas del conjunto *dev* con fuentes relevantes etiquetadas (2.887 fragmentos de 18 documentos; RTX 3060 Ti, fp16). Resultados en `evaluacion/resultados/recuperacion_resumen_d6_18docs.csv` y detalle por pregunta en `recuperacion_detalle_d6_18docs.csv`.
 
 | Modelo | Hit@5 | Recall@5 | MRR | Búsqueda (mediana) | Indexación | VRAM pico |
 |---|---|---|---|---|---|---|

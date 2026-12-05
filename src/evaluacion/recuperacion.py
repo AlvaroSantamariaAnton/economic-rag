@@ -1,6 +1,6 @@
 """Compara modelos de embeddings en la recuperación de documentos (decisión D6).
 
-Uso: python -m src.evaluacion.recuperacion [--modelos minilm e5 bge-m3 qwen3]
+Uso: python -m src.evaluacion.recuperacion --etiqueta bge-m3_63docs [--modelos minilm e5 bge-m3 qwen3]
 
 Solo usa las preguntas del conjunto «dev». Para las que tienen fuentes_relevantes:
 - Hit@K:    ¿aparece al menos una fuente relevante entre los K primeros fragmentos?
@@ -9,7 +9,10 @@ Solo usa las preguntas del conjunto «dev». Para las que tienen fuentes_relevan
 Para las preguntas de abstención se registra la puntuación del mejor fragmento,
 que servirá para fijar el umbral de abstención.
 
-Resultados en evaluacion/resultados/: resumen por modelo y detalle por pregunta.
+Resultados en evaluacion/resultados/: recuperacion_resumen_<etiqueta>.csv (por modelo) y
+recuperacion_detalle_<etiqueta>.csv (por pregunta). Cada ejecución lleva su etiqueta y
+nunca sobrescribe una anterior, para conservar las comparaciones que respaldan decisiones
+(p. ej. «d6_18docs», la comparativa de modelos de la decisión D6).
 """
 
 import argparse
@@ -101,7 +104,13 @@ def escribir(ruta: Path, filas: list[dict]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--modelos", nargs="+", choices=list(MODELOS), default=list(MODELOS))
+    parser.add_argument("--etiqueta", required=True,
+                        help="nombre de esta ejecución en los ficheros de resultados, p. ej. bge-m3_63docs")
     args = parser.parse_args()
+
+    rutas = [RESULTADOS / f"recuperacion_{tipo}_{args.etiqueta}.csv" for tipo in ("resumen", "detalle")]
+    if existentes := [r.name for r in rutas if r.exists()]:
+        parser.error(f"ya existen {', '.join(existentes)}; usa otra etiqueta")
 
     preguntas = cargar_preguntas()
     resumenes, detalles = [], []
@@ -113,9 +122,9 @@ def main() -> None:
         detalles.extend(detalle)
 
     RESULTADOS.mkdir(parents=True, exist_ok=True)
-    escribir(RESULTADOS / "recuperacion_resumen.csv", resumenes)
-    escribir(RESULTADOS / "recuperacion_detalle.csv", detalles)
-    print(f"\nResultados en {RESULTADOS}")
+    escribir(rutas[0], resumenes)
+    escribir(rutas[1], detalles)
+    print(f"\nResultados en {rutas[0]} y {rutas[1].name}")
 
 
 if __name__ == "__main__":
