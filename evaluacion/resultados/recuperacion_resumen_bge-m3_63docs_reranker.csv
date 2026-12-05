@@ -1,0 +1,5 @@
+﻿modelo;nombre_hf;variante;escala;hit@5;recall@5;mrr;top1_media_etiquetadas;top1_min_etiquetadas;top1_max_abstencion;top1_max_fuera_de_corpus;latencia_busqueda_ms;reranker;indexacion_s;vram_pico_gb
+bge-m3;BAAI/bge-m3;base;coseno;0.95;0.478;0.925;0.652;0.521;0.646;0.541;22.3;;reutilizado;3.92
+bge-m3;BAAI/bge-m3;limite;coseno;1.0;0.571;0.929;0.652;0.521;0.646;0.541;24.1;;reutilizado;3.92
+bge-m3;BAAI/bge-m3;reranker;reranker;0.95;0.402;0.95;0.912;0.365;0.742;0.064;293.9;BAAI/bge-reranker-v2-m3;reutilizado;3.92
+bge-m3;BAAI/bge-m3;reranker+limite;reranker;1.0;0.503;0.96;0.912;0.365;0.742;0.064;296.1;BAAI/bge-reranker-v2-m3;reutilizado;3.92

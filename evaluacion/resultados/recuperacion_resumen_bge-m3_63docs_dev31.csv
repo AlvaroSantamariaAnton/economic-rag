@@ -1,0 +1,2 @@
+﻿modelo;nombre_hf;hit@5;recall@5;mrr;top1_media_etiquetadas;top1_min_etiquetadas;top1_max_abstencion;latencia_busqueda_ms;indexacion_s;vram_pico_gb
+bge-m3;BAAI/bge-m3;0.95;0.473;0.892;0.652;0.521;0.646;23.4;reutilizado;2.78

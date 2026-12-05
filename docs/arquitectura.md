@@ -39,7 +39,7 @@ flowchart TD
 flowchart TD
     U[Usuario<br/>interfaz web] --> I[1 Interpretar<br/>LLM → JSON]
     I --> V{Validación contra<br/>el catálogo}
-    V -->|Documental| R[2a Búsqueda en Chroma<br/>+ umbral de similitud]
+    V -->|Documental| R[2a Búsqueda en Chroma<br/>+ reranker + umbral]
     V -->|Numérica| S[2b Plantillas SQL<br/>+ cálculo en Python]
     V -->|Mixta| R
     V -->|Mixta| S
@@ -58,7 +58,7 @@ flowchart TD
 |---|---|---|
 | 1. Interpretar | LLM | Devuelve un JSON con el tipo de pregunta (cualitativa, cuantitativa, mixta o fuera de alcance), indicadores, ámbitos, periodo y subpreguntas textuales. |
 | Validación | Código | Comprueba que indicadores, ámbitos y años existen en el catálogo. Lo que no existe se marca como no disponible. |
-| 2a. Ruta documental | Código | Búsqueda por similitud en Chroma. Los fragmentos por debajo de un umbral de similitud se descartan. |
+| 2a. Ruta documental | Código | Búsqueda por similitud en Chroma (30 candidatos), reordenación con un reranker y como mucho 2 fragmentos por fuente (D7). Los fragmentos con puntuación del reranker por debajo de un umbral se descartan. |
 | 2b. Ruta numérica | Código | Consultas mediante plantillas SQL predefinidas y cálculos deterministas en Python (variaciones, acumulados, comparaciones). |
 | 3. Evidencias | Código | Evidencias numeradas: `[D1]…` para documentos y `[N1]…` para cifras, cada una con su procedencia completa. |
 | Abstención | Código | Sin evidencias suficientes se devuelve el mensaje fijo sin invocar al LLM. Si solo hay evidencia parcial, se indica qué parte queda sin respaldo. |
@@ -77,7 +77,7 @@ flowchart TD
 | D4 | Selección de ruta | Reglas por palabras clave; LLM con salida JSON | **LLM + validación por código** | Las preguntas de la demo son desconocidas y las reglas fijas no generalizan. El código valida lo que el LLM extrae. |
 | D5 | Fragmentación | 75 palabras (ejemplo); ~250–400 palabras respetando párrafos | **~250 palabras con 50 de solapamiento, respetando frases** (inicial, configurable en `src/config.py`) | Fragmentos muy cortos pierden las explicaciones causales. El tamaño final se ajustará mediante evaluación. |
 | D6 | Modelo de embeddings | MiniLM multilingüe, multilingual-e5-large-instruct, bge-m3, Qwen3-Embedding-0.6B | **bge-m3** (fp16, máx. 1024 tokens) | Mejor recuperación en las preguntas dev (Hit@5 1,00; MRR 0,92), latencia baja y uso de VRAM asumible. Ver sección 3.1. |
-| D7 | Mejoras de recuperación | Búsqueda híbrida (léxica + vectorial), reranker | **Fase 2, si la evaluación lo justifica** | Prioridad: un sistema completo de extremo a extremo antes de optimizar. |
+| D7 | Mejoras de recuperación | Búsqueda híbrida (léxica + vectorial), reranker, límite de fragmentos por fuente | **Reranker bge-reranker-v2-m3 sobre 30 candidatos + máximo 2 fragmentos por fuente** | Con 63 documentos, Hit@5 pasa de 0,95 a 1,00 y MRR de 0,93 a 0,96. Sobre todo, la puntuación del reranker separa las preguntas fuera del corpus, cosa que la similitud coseno no lograba. Coste: ~0,3 s por búsqueda. Ver sección 3.2. La búsqueda híbrida no se aborda: la evaluación no muestra fallos que la justifiquen. |
 | D8 | Agregados geográficos | Calcularlos; usar agregados oficiales de la fuente | **Agregados oficiales** | El agregado oficial documenta los territorios incluidos y el método, como exige el Anexo 2. La respuesta indica qué agregado se ha usado. |
 | D9 | Idioma del corpus | Solo español; español + inglés | **Mixto, priorizando español** cuando exista una fuente equivalente de calidad | Muchas fuentes primarias (FMI, Reserva Federal, discursos) solo existen en inglés. Requiere embeddings multilingües; el efecto en la recuperación se mide con las preguntas de validación. Las respuestas siempre se redactan en español. |
 | D10 | Fuentes en el repositorio | Subir todo; subir solo lo redistribuible | **Solo fuentes con licencia que permita redistribuir** (CC BY, dominio público, reutilización citando la fuente) | Usar un documento localmente con fines docentes no equivale a redistribuirlo en un repositorio público. Las fuentes sin permiso de redistribución, si se usan, se excluyen de git y se documentan en `fuentes.csv` con su URL para reproducir la descarga. Se priorizan las fuentes abiertas. |
@@ -100,6 +100,26 @@ Observaciones:
 - **El umbral de similitud no basta para abstenerse.** En bge-m3, la peor puntuación top-1 de una pregunta respondible (0,435) es inferior a la mejor de una pregunta de abstención (0,487). La abstención combinará un umbral bajo para los casos evidentes con la validación por código y la comprobación del LLM sobre las evidencias.
 - **Corpus desequilibrado.** Los informes del Banco de España aportan unas 490.000 de ~700.000 palabras, lo que favorece que aparezcan en el top-5.
 
+### 3.2 Reranker y límite por fuente (D7)
+
+Comparativa con `python -m src.evaluacion.recuperacion --modelos bge-m3 --variantes base limite reranker reranker+limite` sobre las 20 preguntas *dev* con fuentes relevantes etiquetadas (4.117 fragmentos de 63 documentos). Resultados en `evaluacion/resultados/recuperacion_resumen_bge-m3_63docs_reranker.csv` y su detalle.
+
+| Variante | Hit@5 | Recall@5 | MRR | Peor top-1 respondible | Mejor top-1 fuera del corpus | Búsqueda (mediana) |
+|---|---|---|---|---|---|---|
+| bge-m3 (coseno) | 0,95 | 0,48 | 0,93 | 0,521 | 0,541 | 22 ms |
+| + límite 2 por fuente | 1,00 | 0,57 | 0,93 | 0,521 | 0,541 | 24 ms |
+| + reranker | 0,95 | 0,40 | 0,95 | 0,365 | 0,064 | 294 ms |
+| **+ reranker + límite** | **1,00** | 0,50 | **0,96** | 0,365 | 0,064 | 296 ms |
+
+«Fuera del corpus» son las preguntas de abstención sin fuentes relevantes (fuera de tema o dato inexistente). Las puntuaciones del reranker (0–1) no son comparables con la similitud coseno.
+
+Observaciones:
+
+- **Abstención.** Con similitud coseno, una pregunta fuera de alcance («¿Cuánto cuesta hoy un café en Madrid?», 0,541) puntúa más que una respondible (Tratado de Roma, 0,521): ningún umbral las separa. Con el reranker, las preguntas fuera del corpus quedan por debajo de 0,07 y casi todas las respondibles por encima de 0,9. El umbral se fijará cuando haya más preguntas de abstención en *dev* (de momento solo hay 3).
+- **El umbral documental no decide la abstención de toda la respuesta.** Preguntas que se responden con series (M03, T03) tienen puntuaciones documentales bajas (0,3–0,4). El umbral solo descarta fragmentos; la respuesta se abstiene cuando no quedan ni documentos ni series aplicables.
+- **Límite por fuente.** Evita que un solo documento ocupe los 5 puestos y resuelve el único fallo (M03).
+- **Recall con reranker.** Baja porque el reranker prioriza lo que responde a la pregunta, no lo que trata el tema: en C17 («¿Qué es la estanflación…?») puntúa 0,999 la definición y 0,035 un ensayo general sobre la Gran Inflación que estaba etiquetado como relevante.
+
 ## 4. Decisiones pendientes
 
 | Decisión | Opciones | Estado |
@@ -115,4 +135,4 @@ Observaciones:
 ## 6. Alcance
 
 - **Mínimo**: etapas 1 a 7 en versión simple, con corpus real de documentos y series.
-- **Ampliaciones** (si hay tiempo): mejoras de recuperación (D7) y verificación más exhaustiva de la respuesta.
+- **Ampliaciones** (si hay tiempo): búsqueda híbrida y verificación más exhaustiva de la respuesta.

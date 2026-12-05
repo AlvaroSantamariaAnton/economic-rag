@@ -1,10 +1,16 @@
-"""Búsqueda por similitud sobre la colección Chroma de un modelo."""
+"""Búsqueda sobre la colección Chroma de un modelo.
+
+Configuración adoptada (decisión D7): bge-m3 trae los CANDIDATOS_RERANKER fragmentos
+más parecidos, el reranker los reordena y cada fuente aporta como mucho
+MAX_POR_FUENTE fragmentos. La evaluación puede desactivar cada paso para comparar.
+"""
 
 from dataclasses import dataclass
 
-from src.config import TOP_K
+from src.config import CANDIDATOS_RERANKER, MAX_POR_FUENTE, TOP_K
 from src.indice.indexar import cliente, nombre_coleccion
 from src.indice.modelos import ModeloEmbeddings
+from src.indice.reranker import Reranker
 
 
 @dataclass
@@ -14,6 +20,7 @@ class Resultado:
     texto: str
     puntuacion: float  # similitud coseno: 1 = idéntico, 0 = sin relación
     metadatos: dict
+    puntuacion_reranker: float | None = None  # 0-1; None si no se usó reranker
 
     @property
     def ubicacion(self) -> str:
@@ -27,20 +34,56 @@ class Resultado:
         return ", ".join(partes)
 
 
-class Buscador:
-    """Carga una vez el modelo y la colección; después responde búsquedas."""
+def limitar_por_fuente(resultados: list[Resultado], maximo: int) -> list[Resultado]:
+    """Conserva el orden y descarta los fragmentos de una fuente que ya tiene «maximo»."""
+    vistos: dict[str, int] = {}
+    salida = []
+    for r in resultados:
+        if vistos.get(r.fuente_id, 0) < maximo:
+            vistos[r.fuente_id] = vistos.get(r.fuente_id, 0) + 1
+            salida.append(r)
+    return salida
 
-    def __init__(self, modelo: ModeloEmbeddings):
+
+class Buscador:
+    """Carga una vez el modelo, la colección y (por defecto) el reranker."""
+
+    def __init__(self, modelo: ModeloEmbeddings, con_reranker: bool = True):
         self.modelo = modelo
         self.st = modelo.cargar()
         self.coleccion = cliente().get_collection(nombre_coleccion(modelo))
+        self.reranker = Reranker() if con_reranker else None
 
-    def buscar(self, pregunta: str, k: int = TOP_K) -> list[Resultado]:
+    def _vecinos(self, pregunta: str, n: int) -> list[Resultado]:
         vector = self.modelo.codificar_preguntas(self.st, [pregunta])
         r = self.coleccion.query(
-            query_embeddings=vector.tolist(), n_results=k, include=["documents", "metadatas", "distances"]
+            query_embeddings=vector.tolist(), n_results=n, include=["documents", "metadatas", "distances"]
         )
         return [
             Resultado(fid, meta["fuente_id"], doc, 1.0 - dist, meta)
             for fid, doc, meta, dist in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0])
         ]
+
+    def buscar(
+        self,
+        pregunta: str,
+        k: int = TOP_K,
+        usar_reranker: bool | None = None,
+        max_por_fuente: int | None = MAX_POR_FUENTE,
+    ) -> list[Resultado]:
+        """usar_reranker=None: se usa si el buscador lo cargó. max_por_fuente=None: sin límite."""
+        if usar_reranker is None:
+            usar_reranker = self.reranker is not None
+        # Con reranker o con límite por fuente hacen falta más candidatos que k.
+        ampliar = usar_reranker or max_por_fuente is not None
+        resultados = self._vecinos(pregunta, max(k, CANDIDATOS_RERANKER) if ampliar else k)
+        if usar_reranker:
+            if self.reranker is None:
+                raise ValueError("Este buscador se creó sin reranker")
+            puntos = self.reranker.puntuar(pregunta, [r.texto for r in resultados])
+            for r, p in zip(resultados, puntos):
+                r.puntuacion_reranker = p
+            resultados.sort(key=lambda r: r.puntuacion_reranker, reverse=True)
+        if max_por_fuente is not None:
+            resultados = limitar_por_fuente(resultados, max_por_fuente)
+        return resultados[:k]
