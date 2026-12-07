@@ -57,3 +57,24 @@ def test_comprobar_cifras():
     assert comprobar_cifras("En 1974 llegó al 11,05 % (11,1 %) y cayó un -32,67 % [N1]; 11.954 dólares, 44 países, 2,7.",
                             ev) == []
     assert comprobar_cifras("Subió al 12,3 % en 1975 [N1].", ev) == ["cifras que no aparecen en las evidencias: 12,3, 1975"]
+
+
+def test_caracteres_no_latinos():
+    from src.consulta.responder import caracteres_no_latinos
+
+    assert caracteres_no_latinos("Año 1.º y 2.ª: ñandú, €, % — «citas» [D1]") == ""
+    assert caracteres_no_latinos("el सरकार de Berlín") == "सरक"
+
+
+def test_escala_de_cifras_grandes():
+    from src.consulta.evidencias import escala
+    from src.series.consultas import Observacion, Serie
+
+    def serie(valores, unidad="USD constantes de 2015"):
+        return Serie({"unidad": unidad}, {}, {}, 0, 0, [Observacion(2000 + i, v, False, "") for i, v in enumerate(valores)])
+
+    assert escala(serie([12.4e9, 1.29e12])) == (1e9, "miles de millones de")
+    assert escala(serie([1.33e12, 1.19e12]))[0] == 1e12
+    assert escala(serie([47e6], "personas")) == (1e6, "millones de")
+    assert escala(serie([24107.0]))[0] == 1.0
+    assert escala(serie([1.4e6], "miles de personas"))[0] == 1.0

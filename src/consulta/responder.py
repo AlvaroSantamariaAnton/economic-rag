@@ -7,6 +7,7 @@ tiempos por etapa y coste.
 
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 
 from src.consulta.evidencias import MENSAJE_ABSTENCION, MOTIVOS_ABSTENCION, Paquete, montar_paquete, texto_evidencias
@@ -16,6 +17,12 @@ from src.llm.redactar import Redaccion, redactar
 from src.series.consultas import ConsultaSeries
 
 CITA = re.compile(r"\[([DN]\d+)\]")
+
+
+def caracteres_no_latinos(texto: str) -> str:
+    """Letras que no son del alfabeto latino (p. ej. devanagari o cirílico), sin repetir."""
+    return "".join(dict.fromkeys(c for c in texto if c.isalpha() and c not in "ºª"  # ordinales: 1.º, 2.ª
+                                 and "LATIN" not in unicodedata.name(c, "")))
 
 
 @dataclass
@@ -29,10 +36,12 @@ class Respuesta:
     redaccion: Redaccion | None
     avisos: list[str] = field(default_factory=list)   # comprobaciones del código sobre la respuesta
     tiempos: dict[str, float] = field(default_factory=dict)
+    descartadas: list[Redaccion] = field(default_factory=list)  # redacciones repetidas (cuentan en el coste)
 
     @property
     def coste_usd(self) -> float:
-        llamadas = [self.interpretacion.llamada] + ([self.redaccion.llamada] if self.redaccion else [])
+        llamadas = [self.interpretacion.llamada] + ([self.redaccion.llamada] if self.redaccion else []) \
+            + [d.llamada for d in self.descartadas]
         return sum(ll.coste_usd for ll in llamadas if ll)
 
 
@@ -108,11 +117,22 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     t = time.perf_counter()
     evidencias = texto_evidencias(paquete)
     redaccion = redactar(pregunta, evidencias)
+    descartadas = []
+    # El modelo a veces inserta palabras de otro alfabeto: se repite la redacción una vez.
+    if caracteres_no_latinos(redaccion.respuesta):
+        descartadas.append(redaccion)
+        redaccion = redactar(pregunta, evidencias)
     tiempos["redactar"] = time.perf_counter() - t
     if redaccion.sin_evidencia_suficiente or not redaccion.respuesta.strip():
         return abstenerse("sin_evidencias", redaccion)
 
+    avisos = comprobar_citas(redaccion.respuesta, paquete)
+    # Los números de la pregunta también valen (p. ej. el año de una premisa que se corrige).
+    avisos += comprobar_cifras(redaccion.respuesta, f"{pregunta}\n{evidencias}")
+    if descartadas:
+        avisos.append("redacción repetida por caracteres de otro alfabeto")
+    if extranos := caracteres_no_latinos(redaccion.respuesta):
+        avisos.append(f"caracteres de otro alfabeto: {extranos}")
     tiempos["total"] = sum(tiempos.values())
     return Respuesta(pregunta, redaccion.respuesta, False, None, interp, paquete, redaccion,
-                     avisos=comprobar_citas(redaccion.respuesta, paquete)
-                     + comprobar_cifras(redaccion.respuesta, evidencias), tiempos=tiempos)
+                     avisos=avisos, tiempos=tiempos, descartadas=descartadas)

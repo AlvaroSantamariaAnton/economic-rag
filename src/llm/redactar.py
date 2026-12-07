@@ -45,6 +45,8 @@ FORMATO DE LA RESPUESTA
 - Extensión: la que haga falta, sin relleno (normalmente 1-4 párrafos). Puedes usar una lista \
 breve si ayuda a ordenar causas o datos.
 - Texto en Markdown sencillo, sin títulos.
+- Escribe solo en español y solo con el alfabeto latino. Si una evidencia está en otro idioma, \
+tradúcela; nunca insertes palabras de otros idiomas ni de otros alfabetos.
 
 CAMPOS DEL JSON
 - "respuesta": el texto con sus citas.

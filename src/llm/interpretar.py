@@ -62,6 +62,10 @@ generalmente aceptadas (una guerra, una crisis, una década), usa esas fechas y 
 nota. Si da solo el inicio («desde 2000»), deja "hasta" en null. Si no hay ninguna referencia \
 temporal, deja ambos en null.
 5. No juzgues si la premisa de la pregunta es cierta: interprétala tal como está escrita.
+6. No decidas tú si existe un dato para un año o un país concretos. Si el concepto está en el \
+catálogo y el ámbito también, crea la consulta aunque creas que no hay datos de esos años: el \
+sistema comprobará los años y declarará lo que falte. Algunos conceptos tienen varias fuentes \
+con coberturas distintas (unas empiezan en 1900 y otras en 1960 o 1980).
 
 TIPOS
 - "cualitativa": se responde con documentos (causas, consecuencias, explicaciones, hechos).
@@ -81,7 +85,8 @@ CAMPOS
 en los documentos, con los hechos, lugares y épocas clave de la pregunta. En otro caso, null.
 - "consultas_series": si el tipo es cuantitativa o mixta, una consulta por cada cifra necesaria \
 (máximo 6). En otro caso, lista vacía.
-- "datos_no_disponibles": cifras pedidas que no están en el catálogo. Lista vacía si no hay.
+- "datos_no_disponibles": solo cifras pedidas cuyo CONCEPTO no está en el catálogo (nunca por \
+falta de años o de país: ver regla 6). Lista vacía si no hay.
 - "nota": una frase breve que justifique la interpretación (para el registro, no la ve el usuario).
 
 OPERACIONES

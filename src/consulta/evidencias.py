@@ -153,28 +153,49 @@ def nombre_fuente(fuente: dict, indicador: dict) -> str:
     return f"{fuente['autor_institucion']}, {titulo} (serie {indicador['codigo_origen']})"
 
 
+ESCALAS = [(1e12, "billones (millones de millones) de"), (1e9, "miles de millones de"), (1e6, "millones de")]
+
+
+def escala(serie: Serie) -> tuple[float, str]:
+    """Factor y prefijo de unidad para que las cifras enormes sean legibles.
+
+    Se elige con el valor más pequeño de la serie, para que ninguno quede por debajo
+    de 1 (p. ej. 12,4 y 1 290 miles de millones, no 0,01 y 1,29 billones). Las unidades
+    que ya vienen en miles no se tocan.
+    """
+    valores = [abs(o.valor) for o in serie.observaciones if o.valor]
+    if not valores or serie.indicador["unidad"].startswith(("miles", "millones")):
+        return 1.0, ""
+    minimo = min(valores)
+    return next(((f, p) for f, p in ESCALAS if minimo >= f), (1.0, ""))
+
+
 def _cifra(serie: Serie, c: ConsultaSerie, series_db: ConsultaSeries, calculo: str = "") -> EvidenciaCifra:
     ind, amb, fue = serie.indicador, serie.ambito, serie.fuente
     composicion = series_db.composicion(amb["ambito_id"]) if amb["tipo"] == "agregado" else []
+    factor, prefijo = escala(serie)
     return EvidenciaCifra(
-        id="", concepto=c.concepto, operacion=c.operacion, indicador=ind["nombre"], unidad=ind["unidad"],
+        id="", concepto=c.concepto, operacion=c.operacion, indicador=ind["nombre"],
+        unidad=f"{prefijo} {ind['unidad']}" if prefijo else ind["unidad"],
         precios=ind["precios"] or "", anio_base=ind["anio_base"], ambito=amb["nombre"], ambito_id=amb["ambito_id"],
         composicion=composicion, fuente=nombre_fuente(fue, ind), url=fue["url_origen"],
-        fecha_descarga=fue["fecha_descarga"], datos=[(o.anio, o.valor) for o in serie.observaciones],
+        fecha_descarga=fue["fecha_descarga"], datos=[(o.anio, o.valor / factor) for o in serie.observaciones],
         faltan=serie.faltan, calculo=calculo,
     )
 
 
 def _formula_variacion(v: Variacion) -> str:
+    factor, _ = escala(v.serie)
     signo = "+" if v.cambio >= 0 else ""
-    a, b = formato_valor(v.valor_inicial), formato_valor(v.valor_final)
+    a, b = formato_valor(v.valor_inicial / factor), formato_valor(v.valor_final / factor)
     formula = f"({b} / {a} - 1) × 100" if v.unidad_cambio == "%" else f"{b} - {a}"
     return f"variación {v.anio_inicial}-{v.anio_final} = {signo}{v.cambio:.2f} {v.unidad_cambio} (fórmula: {formula})"
 
 
 def _formula_resumen(r: Resumen) -> str:
-    return (f"media {formato_valor(r.media)}, mínimo {formato_valor(r.minimo[1])} en {r.minimo[0]}, "
-            f"máximo {formato_valor(r.maximo[1])} en {r.maximo[0]} ({r.formula})")
+    factor, _ = escala(r.serie)
+    return (f"media {formato_valor(r.media / factor)}, mínimo {formato_valor(r.minimo[1] / factor)} en {r.minimo[0]}, "
+            f"máximo {formato_valor(r.maximo[1] / factor)} en {r.maximo[0]} ({r.formula})")
 
 
 def evidencias_cifras(interp: Interpretacion, series_db: ConsultaSeries) -> tuple[list[EvidenciaCifra], list[str]]:
