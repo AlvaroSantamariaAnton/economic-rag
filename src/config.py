@@ -27,6 +27,11 @@ MAX_POR_FUENTE = 2
 # al probar la consulta completa.
 UMBRAL_RERANKER = 0.5
 
+# LLM (decisión D11): API de OpenAI. La clave se lee de OPENAI_API_KEY en el fichero
+# .env de la raíz, que está excluido de git.
+MODELO_LLM = "gpt-5.4-mini"
+ENV = RAIZ / ".env"
+
 # Fragmentación (decisión D5). Se ajustará junto con el modelo de embeddings (D6):
 # el fragmento no debe superar el límite de tokens del modelo.
 PALABRAS_POR_FRAGMENTO = 250
