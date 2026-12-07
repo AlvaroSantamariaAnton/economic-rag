@@ -22,6 +22,7 @@ from src.series.consultas import ConsultaSeries
 from src.series.equivalencias import con_equivalentes
 
 ANIO_INICIO_ALCANCE = 1900
+MAX_BUSQUEDAS = 3  # búsquedas documentales por pregunta (una por subpregunta)
 # Último año que puede pedirse a las series: el anterior al actual (el actual no está cerrado).
 ULTIMO_ANIO = date.today().year - 1
 
@@ -82,8 +83,14 @@ Una pregunta de historia económica con un dato que quizá no exista (un país o
 NO es fuera de alcance: interprétala con normalidad y el sistema comprobará si el dato existe.
 
 CAMPOS
-- "busqueda_documental": si el tipo es cualitativa o mixta, una frase en español para buscar \
-en los documentos, con los hechos, lugares y épocas clave de la pregunta. En otro caso, null.
+- "busquedas_documentales": si el tipo es cualitativa o mixta, las búsquedas que hay que hacer \
+en los documentos, cada una como una frase en español con los hechos, lugares y épocas clave. \
+Si la pregunta pide UNA sola cosa, una sola búsqueda. Si pide varias cosas distintas que \
+necesitan documentos diferentes (por ejemplo, el origen de un hecho y las respuestas que se le \
+dieron, o dos episodios distintos), una búsqueda por cada parte, que se entienda sola sin la \
+pregunta (máximo 3). En cada búsqueda puedes añadir los nombres con que se conocen \
+habitualmente esos hechos (programas, leyes, acuerdos, instituciones), porque ayudan a encontrar \
+los documentos; no son afirmaciones de la respuesta. En otro caso, lista vacía.
 - "consultas_series": si el tipo es cuantitativa o mixta, una consulta por cada cifra necesaria \
 (máximo 6). En otro caso, lista vacía.
 - "datos_no_disponibles": solo cifras pedidas cuyo CONCEPTO no está en el catálogo (nunca por \
@@ -155,12 +162,12 @@ def esquema() -> dict:
         "properties": {
             "tipo": {"type": "string", "enum": TIPOS},
             "fuera_de_alcance": {"type": ["string", "null"], "enum": MOTIVOS + [None]},
-            "busqueda_documental": {"type": ["string", "null"]},
+            "busquedas_documentales": {"type": "array", "items": {"type": "string"}},
             "consultas_series": {"type": "array", "items": consulta},
             "datos_no_disponibles": {"type": "array", "items": {"type": "string"}},
             "nota": {"type": "string"},
         },
-        "required": ["tipo", "fuera_de_alcance", "busqueda_documental", "consultas_series",
+        "required": ["tipo", "fuera_de_alcance", "busquedas_documentales", "consultas_series",
                      "datos_no_disponibles", "nota"],
         "additionalProperties": False,
     }
@@ -180,7 +187,7 @@ class Interpretacion:
     pregunta: str
     tipo: str
     fuera_de_alcance: str | None
-    busqueda_documental: str | None
+    busquedas_documentales: list[str]  # una por subpregunta documental (máx. MAX_BUSQUEDAS)
     consultas_series: list[ConsultaSerie]
     datos_no_disponibles: list[str]
     nota: str
@@ -189,7 +196,7 @@ class Interpretacion:
 
     @property
     def usa_documentos(self) -> bool:
-        return self.busqueda_documental is not None
+        return bool(self.busquedas_documentales)
 
     @property
     def usa_series(self) -> bool:
@@ -211,18 +218,22 @@ def validar(interp: Interpretacion, datos: dict[str, set[str]] | None = None,
     if interp.tipo == "fuera_de_alcance":
         if interp.fuera_de_alcance is None:
             av.append("fuera de alcance sin motivo")
-        interp.busqueda_documental, interp.consultas_series = None, []
+        interp.busquedas_documentales, interp.consultas_series = [], []
         return interp
     if interp.fuera_de_alcance is not None:
         av.append(f"motivo «{interp.fuera_de_alcance}» con tipo {interp.tipo}: se ignora el motivo")
         interp.fuera_de_alcance = None
 
-    if interp.tipo == "cuantitativa" and interp.busqueda_documental:
+    interp.busquedas_documentales = [b.strip() for b in interp.busquedas_documentales or [] if b.strip()]
+    if interp.tipo == "cuantitativa" and interp.busquedas_documentales:
         av.append("cuantitativa con búsqueda documental: se descarta la búsqueda")
-        interp.busqueda_documental = None
-    if interp.tipo in ("cualitativa", "mixta") and not interp.busqueda_documental:
+        interp.busquedas_documentales = []
+    if interp.tipo in ("cualitativa", "mixta") and not interp.busquedas_documentales:
         av.append(f"{interp.tipo} sin búsqueda documental: se usa la pregunta")
-        interp.busqueda_documental = interp.pregunta
+        interp.busquedas_documentales = [interp.pregunta]
+    if len(interp.busquedas_documentales) > MAX_BUSQUEDAS:
+        av.append(f"más de {MAX_BUSQUEDAS} búsquedas documentales: se usan las primeras")
+        interp.busquedas_documentales = interp.busquedas_documentales[:MAX_BUSQUEDAS]
     if interp.tipo == "cualitativa" and interp.consultas_series:
         av.append("cualitativa con consultas de series: se descartan")
         interp.consultas_series = []
@@ -286,7 +297,7 @@ def interpretar(pregunta: str) -> Interpretacion:
         pregunta=pregunta,
         tipo=d["tipo"],
         fuera_de_alcance=d["fuera_de_alcance"],
-        busqueda_documental=d["busqueda_documental"],
+        busquedas_documentales=d["busquedas_documentales"],
         consultas_series=[ConsultaSerie(**c) for c in d["consultas_series"]],
         datos_no_disponibles=d["datos_no_disponibles"],
         nota=d["nota"],

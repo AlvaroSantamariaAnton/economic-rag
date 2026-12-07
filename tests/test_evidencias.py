@@ -5,7 +5,7 @@ from src.llm.interpretar import Interpretacion
 
 
 def _interp(tipo, motivo=None) -> Interpretacion:
-    return Interpretacion("pregunta", tipo, motivo, None, [], [], "nota")
+    return Interpretacion("pregunta", tipo, motivo, [], [], [], "nota")
 
 
 def test_rangos_de_anios():

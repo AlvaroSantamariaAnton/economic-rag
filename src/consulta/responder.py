@@ -17,6 +17,8 @@ from src.llm.redactar import Redaccion, redactar
 from src.series.consultas import ConsultaSeries
 
 CITA = re.compile(r"\[([DN]\d+)\]")
+# Reintentos de redacción si el texto está mal escrito: esfuerzo de razonamiento de cada uno.
+ESFUERZO_REINTENTOS = ("low", "medium")
 
 
 def caracteres_no_latinos(texto: str) -> str:
@@ -131,12 +133,15 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     t = time.perf_counter()
     evidencias = texto_evidencias(paquete)
     redaccion = redactar(pregunta, evidencias)
-    descartadas = []
-    # El modelo a veces inserta palabras de otro alfabeto o quita todas las tildes:
-    # se repite la redacción una vez.
-    if motivo_repeticion := problema_de_escritura(redaccion.respuesta):
+    descartadas, motivos = [], []
+    # El modelo a veces (~5 % de las respuestas) inserta palabras de otro alfabeto o quita
+    # todas las tildes: se repite la redacción, la última vez con más razonamiento.
+    for esfuerzo in ESFUERZO_REINTENTOS:
+        if not (motivo := problema_de_escritura(redaccion.respuesta)):
+            break
         descartadas.append(redaccion)
-        redaccion = redactar(pregunta, evidencias)
+        motivos.append(motivo)
+        redaccion = redactar(pregunta, evidencias, esfuerzo=esfuerzo)
     tiempos["redactar"] = time.perf_counter() - t
     if redaccion.sin_evidencia_suficiente or not redaccion.respuesta.strip():
         return abstenerse("sin_evidencias", redaccion)
@@ -145,7 +150,7 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     # Los números de la pregunta también valen (p. ej. el año de una premisa que se corrige).
     avisos += comprobar_cifras(redaccion.respuesta, f"{pregunta}\n{evidencias}")
     if descartadas:
-        avisos.append(f"redacción repetida ({motivo_repeticion})")
+        avisos.append(f"redacción repetida {len(descartadas)} vez/veces ({'; '.join(motivos)})")
     if problema := problema_de_escritura(redaccion.respuesta):
         avisos.append(problema)
     tiempos["total"] = sum(tiempos.values())

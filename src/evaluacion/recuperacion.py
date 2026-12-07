@@ -2,13 +2,16 @@
 de búsqueda (reranker y límite de fragmentos por fuente).
 
 Uso: python -m src.evaluacion.recuperacion --etiqueta bge-m3_63docs
-         [--modelos minilm e5 bge-m3 qwen3] [--variantes base limite reranker reranker+limite]
+         [--modelos minilm e5 bge-m3 qwen3] [--variantes base limite reranker reranker+limite subpreguntas]
 
 Variantes:
 - base:            los K fragmentos más parecidos según el modelo de embeddings.
 - limite:          como base, pero cada fuente aporta como mucho MAX_POR_FUENTE fragmentos.
 - reranker:        el reranker reordena los CANDIDATOS_RERANKER primeros de base.
 - reranker+limite: reranker y después el límite por fuente.
+- subpreguntas:    como reranker+limite, pero si la interpretación (LLM) separa la pregunta en
+                   varias partes documentales, se hace una búsqueda por parte y se combinan.
+                   Llama a OpenAI una vez por pregunta (unos 10 céntimos con 35 preguntas).
 
 Solo usa las preguntas del conjunto «dev». Para las que tienen fuentes_relevantes:
 - Hit@K:    ¿aparece al menos una fuente relevante entre los K primeros fragmentos?
@@ -39,15 +42,18 @@ from src.config import CANDIDATOS_RERANKER, MAX_POR_FUENTE, RAIZ, TOP_K
 from src.indice.buscar import Buscador, Resultado
 from src.indice.indexar import indexar
 from src.indice.modelos import MODELOS, obtener
+from src.consulta.evidencias import buscar_documentos, consultas_documentales
+from src.llm.interpretar import interpretar
 
 PREGUNTAS = RAIZ / "evaluacion" / "preguntas_validacion.csv"
 RESULTADOS = RAIZ / "evaluacion" / "resultados"
 K_MRR = 10
-VARIANTES = {  # nombre: (usar_reranker, max_por_fuente)
-    "base": (False, None),
-    "limite": (False, MAX_POR_FUENTE),
-    "reranker": (True, None),
-    "reranker+limite": (True, MAX_POR_FUENTE),
+VARIANTES = {  # nombre: (usar_reranker, max_por_fuente, buscar_por_subpreguntas)
+    "base": (False, None, False),
+    "limite": (False, MAX_POR_FUENTE, False),
+    "reranker": (True, None, False),
+    "reranker+limite": (True, MAX_POR_FUENTE, False),
+    "subpreguntas": (True, MAX_POR_FUENTE, True),
 }
 
 
@@ -71,14 +77,21 @@ def puntuacion(r: Resultado) -> float:
 def evaluar_variante(
     buscador: Buscador, alias: str, variante: str, preguntas: list[dict]
 ) -> tuple[dict, list[dict]]:
-    usar_reranker, max_por_fuente = VARIANTES[variante]
+    usar_reranker, max_por_fuente, por_subpreguntas = VARIANTES[variante]
     buscador.buscar("calentamiento", usar_reranker=usar_reranker)  # inicializaciones; no se mide
 
     detalle, latencias = [], []
     for p in preguntas:
-        inicio = time.perf_counter()
-        resultados = buscador.buscar(p["pregunta"], k=K_MRR, usar_reranker=usar_reranker,
-                                     max_por_fuente=max_por_fuente)
+        busquedas = ""
+        if por_subpreguntas:
+            interp = interpretar(p["pregunta"])  # no cuenta en la latencia de búsqueda
+            busquedas = " | ".join(consultas_documentales(interp))
+            inicio = time.perf_counter()
+            resultados, _ = buscar_documentos(buscador, interp, k=K_MRR, umbral=None)
+        else:
+            inicio = time.perf_counter()
+            resultados = buscador.buscar(p["pregunta"], k=K_MRR, usar_reranker=usar_reranker,
+                                         max_por_fuente=max_por_fuente)
         latencias.append(time.perf_counter() - inicio)
         fuentes = [r.fuente_id for r in resultados]
         relevantes = {f for f in p["fuentes_relevantes"].split(";") if f}
@@ -87,6 +100,7 @@ def evaluar_variante(
             "puntuacion_top1": round(puntuacion(resultados[0]), 4),
             "top5": " | ".join(f"{r.fuente_id} ({r.ubicacion}; {puntuacion(r):.3f})" for r in resultados[:TOP_K]),
             "fuentes_relevantes": p["fuentes_relevantes"],
+            **({"busquedas": busquedas} if por_subpreguntas else {}),
         }
         if relevantes:
             fila["hit"], fila["recall"], fila["rr"] = metricas(fuentes, relevantes, TOP_K)

@@ -20,6 +20,9 @@ CANDIDATOS_RERANKER = 30
 # Máximo de fragmentos de una misma fuente en el resultado, para que un solo
 # documento no ocupe todos los puestos.
 MAX_POR_FUENTE = 2
+# Fragmentos máximos que llegan al LLM cuando la pregunta tiene varias partes y se hace una
+# búsqueda por cada una (con una sola parte se usan TOP_K).
+MAX_DOCUMENTOS = 8
 # Umbral PROVISIONAL de la puntuación del reranker (0-1). Los fragmentos por debajo se
 # descartan antes de llegar al LLM. No decide por sí solo la abstención: si no queda
 # ningún fragmento ni hay series aplicables, la respuesta es la abstención.

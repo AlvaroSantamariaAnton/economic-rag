@@ -2,7 +2,8 @@
 
 Todo es código determinista; el LLM no interviene aquí.
 - Ruta documental: búsqueda con reranker y límite por fuente (D7). Los fragmentos
-  por debajo de UMBRAL_RERANKER se descartan.
+  por debajo de UMBRAL_RERANKER se descartan. Si la pregunta tiene varias partes que
+  necesitan documentos distintos, se hace una búsqueda por parte y se combinan.
 - Ruta numérica: cada consulta de la interpretación se ejecuta con las plantillas
   SQL de src/series/consultas.py (D3), una serie por fuente y ámbito.
 - Las evidencias se numeran [D1], [D2]… (documentos) y [N1], [N2]… (cifras), cada
@@ -14,8 +15,8 @@ Todo es código determinista; el LLM no interviene aquí.
 import re
 from dataclasses import dataclass, field
 
-from src.config import TOP_K, UMBRAL_RERANKER
-from src.indice.buscar import Buscador, Resultado
+from src.config import MAX_DOCUMENTOS, TOP_K, UMBRAL_RERANKER
+from src.indice.buscar import Buscador, Resultado, combinar
 from src.inventario import Fuente, cargar_inventario
 from src.llm.interpretar import ULTIMO_ANIO, ANIO_INICIO_ALCANCE, ConsultaSerie, Interpretacion
 from src.series.catalogo import nombre_concepto
@@ -124,11 +125,33 @@ def texto_evidencias(p: Paquete) -> str:
 
 # --------------------------------------------------------------------------- documentos
 
-def evidencias_documentales(buscador: Buscador, consulta: str, fuentes: dict[str, Fuente],
+def consultas_documentales(interp: Interpretacion) -> list[str]:
+    """Con una sola parte se busca con la pregunta original (la configuración evaluada en 3.1
+    y 3.2); si la interpretación separó varias partes, una búsqueda por cada una."""
+    return interp.busquedas_documentales if len(interp.busquedas_documentales) > 1 else [interp.pregunta]
+
+
+def buscar_documentos(buscador: Buscador, interp: Interpretacion, k: int = TOP_K,
+                      umbral: float | None = UMBRAL_RERANKER) -> tuple[list[Resultado], list[Resultado]]:
+    """Fragmentos de todas las búsquedas (combinados) y fragmentos descartados por el umbral."""
+    consultas = consultas_documentales(interp)
+    # Con varias partes, cada búsqueda trae más candidatos: lo relevante para una parte
+    # concreta puede quedar justo por debajo de los primeros puestos.
+    k_busqueda = k if len(consultas) == 1 else max(k, MAX_DOCUMENTOS)
+    listas, descartados = [], []
+    for consulta in consultas:
+        resultados = buscador.buscar(consulta, k=k_busqueda)
+        if umbral is not None:
+            descartados += [r for r in resultados if (r.puntuacion_reranker or 0) < umbral]
+            resultados = [r for r in resultados if (r.puntuacion_reranker or 0) >= umbral]
+        listas.append(resultados)
+    maximo = k if len(consultas) == 1 else max(k, MAX_DOCUMENTOS)
+    return combinar(listas, maximo), descartados
+
+
+def evidencias_documentales(buscador: Buscador, interp: Interpretacion, fuentes: dict[str, Fuente],
                             umbral: float = UMBRAL_RERANKER) -> tuple[list[EvidenciaDocumento], list[Resultado]]:
-    resultados = buscador.buscar(consulta, k=TOP_K)
-    validos = [r for r in resultados if r.puntuacion_reranker is not None and r.puntuacion_reranker >= umbral]
-    descartados = [r for r in resultados if r not in validos]
+    validos, descartados = buscar_documentos(buscador, interp, umbral=umbral)
     evidencias = []
     for n, r in enumerate(validos, 1):
         f = fuentes.get(r.fuente_id)
@@ -236,8 +259,7 @@ def montar_paquete(interp: Interpretacion, buscador: Buscador | None, series_db:
         if buscador is None:
             raise ValueError("La interpretación necesita documentos y no hay buscador")
         fuentes = fuentes if fuentes is not None else {f.fuente_id: f for f in cargar_inventario()}
-        # Se busca con la pregunta original: es la configuración evaluada (secciones 3.1 y 3.2).
-        p.documentos, p.descartados = evidencias_documentales(buscador, interp.pregunta, fuentes)
+        p.documentos, p.descartados = evidencias_documentales(buscador, interp, fuentes)
     if interp.usa_series:
         p.cifras, faltan = evidencias_cifras(interp, series_db)
         p.no_disponibles.extend(faltan)

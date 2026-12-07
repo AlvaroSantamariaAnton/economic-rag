@@ -45,7 +45,7 @@ def main() -> None:
             "tipo_esperado": esperado, "tipo": i.tipo,
             "acierto_tipo": int(i.tipo == esperado) if esperado else "",
             "fuera_de_alcance": i.fuera_de_alcance or "",
-            "busqueda_documental": i.busqueda_documental or "",
+            "busquedas_documentales": " | ".join(i.busquedas_documentales),
             "consultas_series": json.dumps([c.__dict__ for c in i.consultas_series], ensure_ascii=False),
             "datos_no_disponibles": " | ".join(i.datos_no_disponibles),
             "avisos": " | ".join(i.avisos),

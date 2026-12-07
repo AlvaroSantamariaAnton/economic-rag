@@ -22,7 +22,7 @@ DATOS = {
 
 
 def _interp(tipo="cuantitativa", consultas=(), **kw) -> Interpretacion:
-    return Interpretacion("pregunta", tipo, kw.get("motivo"), kw.get("busqueda"),
+    return Interpretacion("pregunta", tipo, kw.get("motivo"), kw.get("busquedas", []),
                           list(consultas), [], "nota")
 
 
@@ -59,8 +59,8 @@ def test_anios_futuros_o_anteriores_a_1900_se_descartan():
 
 def test_fuera_de_alcance_no_busca_nada():
     i = validar(_interp("fuera_de_alcance", [ConsultaSerie("pib_real", "valor", ["ESP"], 2000, 2000)],
-                        motivo="actualidad", busqueda="algo"), DATOS)
-    assert i.busqueda_documental is None and i.consultas_series == []
+                        motivo="actualidad", busquedas=["algo"]), DATOS)
+    assert i.busquedas_documentales == [] and i.consultas_series == []
 
 
 def test_con_equivalentes_sin_repetidos():

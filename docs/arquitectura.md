@@ -77,7 +77,7 @@ flowchart TD
 | D4 | Selección de ruta | Reglas por palabras clave; LLM con salida JSON | **LLM + validación por código** | Las preguntas de la demo son desconocidas y las reglas fijas no generalizan. El código valida lo que el LLM extrae. |
 | D5 | Fragmentación | 75 palabras (ejemplo); ~250–400 palabras respetando párrafos | **~250 palabras con 50 de solapamiento, respetando frases** (inicial, configurable en `src/config.py`) | Fragmentos muy cortos pierden las explicaciones causales. El tamaño final se ajustará mediante evaluación. |
 | D6 | Modelo de embeddings | MiniLM multilingüe, multilingual-e5-large-instruct, bge-m3, Qwen3-Embedding-0.6B | **bge-m3** (fp16, máx. 1024 tokens) | Mejor recuperación en las preguntas dev (Hit@5 1,00; MRR 0,92), latencia baja y uso de VRAM asumible. Ver sección 3.1. |
-| D7 | Mejoras de recuperación | Búsqueda híbrida (léxica + vectorial), reranker, límite de fragmentos por fuente | **Reranker bge-reranker-v2-m3 sobre 30 candidatos + máximo 2 fragmentos por fuente** | Con 63 documentos, Hit@5 pasa de 0,95 a 1,00 y MRR de 0,93 a 0,96. Sobre todo, la puntuación del reranker separa las preguntas fuera del corpus, cosa que la similitud coseno no lograba. Coste: ~0,3 s por búsqueda. Ver sección 3.2. La búsqueda híbrida no se aborda: la evaluación no muestra fallos que la justifiquen. |
+| D7 | Mejoras de recuperación | Búsqueda híbrida (léxica + vectorial), reranker, límite de fragmentos por fuente | **Reranker bge-reranker-v2-m3 sobre 30 candidatos + máximo 2 fragmentos por fuente** | Con 63 documentos, Hit@5 pasa de 0,95 a 1,00 y MRR de 0,93 a 0,96. Sobre todo, la puntuación del reranker separa las preguntas fuera del corpus, cosa que la similitud coseno no lograba. Coste: ~0,3 s por búsqueda. Ver sección 3.2. Además, **una búsqueda por subpregunta** cuando la pregunta pide varias cosas que necesitan documentos distintos (sección 3.2.2). La búsqueda híbrida no se aborda: la evaluación no muestra fallos que la justifiquen. |
 | D8 | Agregados geográficos | Calcularlos; usar agregados oficiales de la fuente | **Agregados oficiales** | El agregado oficial documenta los territorios incluidos y el método, como exige el Anexo 2. La respuesta indica qué agregado se ha usado. |
 | D9 | Idioma del corpus | Solo español; español + inglés | **Mixto, priorizando español** cuando exista una fuente equivalente de calidad | Muchas fuentes primarias (FMI, Reserva Federal, discursos) solo existen en inglés. Requiere embeddings multilingües; el efecto en la recuperación se mide con las preguntas de validación. Las respuestas siempre se redactan en español. |
 | D10 | Fuentes en el repositorio | Subir todo; subir solo lo redistribuible | **Solo fuentes con licencia que permita redistribuir** (CC BY, dominio público, reutilización citando la fuente) | Usar un documento localmente con fines docentes no equivale a redistribuirlo en un repositorio público. Las fuentes sin permiso de redistribución, si se usan, se excluyen de git y se documentan en `fuentes.csv` con su URL para reproducir la descarga. Se priorizan las fuentes abiertas. |
@@ -139,6 +139,22 @@ Cómo se usa:
 - El umbral se aplica **a cada fragmento**: los que no lo superan no llegan al LLM. Una pregunta puede quedarse con 2 o 3 fragmentos en vez de 5.
 - **No decide por sí solo la abstención.** La respuesta se abstiene cuando no queda ningún fragmento y tampoco hay series aplicables; si queda evidencia para una parte, se responde esa parte y se declara la que falta.
 - **Las preguntas de actualidad o fuera del periodo** (A12, A10) deben detectarse en la interpretación (etapa 1): el tema puede estar en el corpus aunque la pregunta no se pueda responder con él.
+
+#### 3.2.2 Búsqueda por subpreguntas
+
+Problema detectado al revisar las respuestas: en «¿Qué factores contribuyeron a la Gran Depresión y qué políticas se adoptaron para combatirla?» (C03), una sola búsqueda devolvía solo fragmentos sobre las causas, y la respuesta no podía explicar las políticas aunque el artículo del New Deal estaba en el corpus.
+
+Solución: la interpretación (etapa 1) devuelve una lista de búsquedas, una por cada parte de la pregunta que necesita documentos distintos (máximo 3), y puede añadir los nombres con que se conocen los hechos (programas, leyes, acuerdos) para encontrarlos. Con una sola parte se busca con la pregunta original, como antes. Con varias, cada búsqueda trae hasta 8 candidatos, se aplica el umbral y se combinan alternándolas, sin repetidos y con el límite por fuente; al LLM llegan como mucho 8 fragmentos.
+
+Resultados (`recuperacion_resumen_bge-m3_63docs_subpreguntas.csv` y `respuestas_v5`):
+
+| | Una búsqueda | Subpreguntas |
+|---|---|---|
+| Hit@5 / MRR / Recall@5 | 1,00 / 0,96 / 0,50 | 1,00 / 0,96 / 0,52 |
+| Búsqueda (mediana) | 298 ms | 565 ms |
+| Respuesta completa (mediana) | 5,5 s | 6,9 s |
+
+Las métricas de recuperación apenas cambian porque solo exigen una fuente relevante; la mejora se ve en las respuestas: C03 explica el New Deal y C17 añade causas de una segunda búsqueda. Costes: la interpretación divide más preguntas de las necesarias (11 de unas 20), lo que añade latencia y algo de ruido (más fragmentos poco relevantes). Se mantiene porque las preguntas con varias partes son probables en la demostración.
 
 ### 3.3 Decisiones aclaradas con el profesor (2026-12-02)
 

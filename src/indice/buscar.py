@@ -45,6 +45,30 @@ def limitar_por_fuente(resultados: list[Resultado], maximo: int) -> list[Resulta
     return salida
 
 
+def combinar(listas: list[list[Resultado]], maximo: int, max_por_fuente: int | None = MAX_POR_FUENTE) -> list[Resultado]:
+    """Une los resultados de varias búsquedas alternándolas por posición.
+
+    Así los primeros puestos incluyen el mejor fragmento de cada búsqueda, en vez de
+    que la primera ocupe todo. Sin fragmentos repetidos y con el límite por fuente.
+    """
+    salida, vistos, por_fuente = [], set(), {}
+    for posicion in range(max((len(lista) for lista in listas), default=0)):
+        for lista in listas:
+            if posicion >= len(lista):
+                continue
+            r = lista[posicion]
+            if r.fragmento_id in vistos:
+                continue
+            if max_por_fuente is not None and por_fuente.get(r.fuente_id, 0) >= max_por_fuente:
+                continue
+            vistos.add(r.fragmento_id)
+            por_fuente[r.fuente_id] = por_fuente.get(r.fuente_id, 0) + 1
+            salida.append(r)
+            if len(salida) == maximo:
+                return salida
+    return salida
+
+
 class Buscador:
     """Carga una vez el modelo, la colección y (por defecto) el reranker."""
 
