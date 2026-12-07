@@ -36,3 +36,14 @@ def test_texto_incluye_cifras_y_no_disponibles():
     texto = texto_evidencias(p)
     assert "[N1]" in texto and "2010: 19.86" in texto and "2011-2012" in texto
     assert "desempleo de Andorra en 1950" in texto
+
+
+def test_comprobar_citas():
+    from src.consulta.evidencias import EvidenciaDocumento
+    from src.consulta.responder import comprobar_citas
+
+    doc = EvidenciaDocumento("D1", "f", "t", "a", "u", "", "texto", 0.9)
+    p = Paquete(_interp("cualitativa"), documentos=[doc])
+    assert comprobar_citas("Algo cierto. [D1]", p) == []
+    assert comprobar_citas("Algo. [D1][D7] Otra cosa. [N1]", p) == ["citas a evidencias inexistentes: D7, N1"]
+    assert comprobar_citas("Sin citas.", p) == ["la respuesta no cita ninguna evidencia"]
