@@ -48,6 +48,45 @@ def comprobar_citas(texto: str, paquete: Paquete) -> list[str]:
     return avisos
 
 
+# Números con separador de miles (espacio, punto o coma) y decimales opcionales, o sin separador.
+NUMERO = re.compile(r"(?<![\w.,])-?\d{1,3}(?:[  .,]\d{3})+(?:[.,]\d+)?(?![\w])|(?<![\w.,])-?\d+(?:[.,]\d+)?(?![\w])")
+
+
+def _lecturas(token: str) -> set[tuple[float, int]]:
+    """Posibles valores de un número escrito con convenciones española o inglesa: (valor, decimales)."""
+    t = token.replace(" ", "").replace(" ", "")
+    lecturas = set()
+    for decimal, miles in ((",", "."), (".", ",")):
+        partes = t.replace(miles, "").split(decimal)
+        if len(partes) > 2:
+            continue
+        try:
+            valor = float(".".join(partes))
+        except ValueError:
+            continue
+        lecturas.add((valor, len(partes[1]) if len(partes) == 2 else 0))
+    return lecturas
+
+
+def comprobar_cifras(texto: str, evidencias: str) -> list[str]:
+    """Cada número de la respuesta debe aparecer en las evidencias, como mucho redondeado.
+
+    Comprobación aproximada: no entiende números escritos con palabras ni sabe a qué
+    se refiere cada número; solo detecta cifras que no salen de ninguna evidencia.
+    """
+    sin_citas = CITA.sub("", texto)
+    en_evidencias = [v for tok in NUMERO.findall(evidencias) for v, _ in _lecturas(tok)]
+    no_encontradas = []
+    for tok in NUMERO.findall(sin_citas):
+        lecturas = _lecturas(tok)
+        # Vale cualquier redondeo de un valor de las evidencias (también sin signo: «cayó un 32,7 %»).
+        if not any(abs(abs(e) - abs(v)) <= 0.5 * 10 ** -dec + 1e-9
+                   for v, dec in lecturas for e in en_evidencias):
+            no_encontradas.append(tok.strip())
+    return [f"cifras que no aparecen en las evidencias: {', '.join(dict.fromkeys(no_encontradas))}"] \
+        if no_encontradas else []
+
+
 def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> Respuesta:
     tiempos = {}
     t = time.perf_counter()
@@ -67,11 +106,13 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
         return abstenerse(paquete.motivo_abstencion)
 
     t = time.perf_counter()
-    redaccion = redactar(pregunta, texto_evidencias(paquete))
+    evidencias = texto_evidencias(paquete)
+    redaccion = redactar(pregunta, evidencias)
     tiempos["redactar"] = time.perf_counter() - t
     if redaccion.sin_evidencia_suficiente or not redaccion.respuesta.strip():
         return abstenerse("sin_evidencias", redaccion)
 
     tiempos["total"] = sum(tiempos.values())
     return Respuesta(pregunta, redaccion.respuesta, False, None, interp, paquete, redaccion,
-                     avisos=comprobar_citas(redaccion.respuesta, paquete), tiempos=tiempos)
+                     avisos=comprobar_citas(redaccion.respuesta, paquete)
+                     + comprobar_cifras(redaccion.respuesta, evidencias), tiempos=tiempos)

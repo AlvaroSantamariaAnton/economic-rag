@@ -47,3 +47,13 @@ def test_comprobar_citas():
     assert comprobar_citas("Algo cierto. [D1]", p) == []
     assert comprobar_citas("Algo. [D1][D7] Otra cosa. [N1]", p) == ["citas a evidencias inexistentes: D7, N1"]
     assert comprobar_citas("Sin citas.", p) == ["la respuesta no cita ninguna evidencia"]
+
+
+def test_comprobar_cifras():
+    from src.consulta.responder import comprobar_cifras
+
+    ev = "[N1] Datos: 1973: 6.18; 1974: 11.05. Cálculo: variación = -32.67 %. PIB: 11 954. Texto: 44 naciones, 2,7 veces."
+    # Redondeos, coma decimal, miles con espacio o punto y años: todo aparece.
+    assert comprobar_cifras("En 1974 llegó al 11,05 % (11,1 %) y cayó un -32,67 % [N1]; 11.954 dólares, 44 países, 2,7.",
+                            ev) == []
+    assert comprobar_cifras("Subió al 12,3 % en 1975 [N1].", ev) == ["cifras que no aparecen en las evidencias: 12,3, 1975"]
