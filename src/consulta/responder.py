@@ -25,6 +25,20 @@ def caracteres_no_latinos(texto: str) -> str:
                                  and "LATIN" not in unicodedata.name(c, "")))
 
 
+def sin_tildes(texto: str, minimo: int = 200) -> bool:
+    """Un texto en español de cierta longitud sin ninguna tilde ni ñ está mal escrito."""
+    return len(texto) >= minimo and not any(c in "áéíóúÁÉÍÓÚñÑ" for c in texto)
+
+
+def problema_de_escritura(texto: str) -> str:
+    """Motivo para repetir la redacción, o cadena vacía si el texto está bien escrito."""
+    if extranos := caracteres_no_latinos(texto):
+        return f"caracteres de otro alfabeto: {extranos}"
+    if sin_tildes(texto):
+        return "texto sin tildes"
+    return ""
+
+
 @dataclass
 class Respuesta:
     pregunta: str
@@ -118,8 +132,9 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     evidencias = texto_evidencias(paquete)
     redaccion = redactar(pregunta, evidencias)
     descartadas = []
-    # El modelo a veces inserta palabras de otro alfabeto: se repite la redacción una vez.
-    if caracteres_no_latinos(redaccion.respuesta):
+    # El modelo a veces inserta palabras de otro alfabeto o quita todas las tildes:
+    # se repite la redacción una vez.
+    if motivo_repeticion := problema_de_escritura(redaccion.respuesta):
         descartadas.append(redaccion)
         redaccion = redactar(pregunta, evidencias)
     tiempos["redactar"] = time.perf_counter() - t
@@ -130,9 +145,9 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     # Los números de la pregunta también valen (p. ej. el año de una premisa que se corrige).
     avisos += comprobar_cifras(redaccion.respuesta, f"{pregunta}\n{evidencias}")
     if descartadas:
-        avisos.append("redacción repetida por caracteres de otro alfabeto")
-    if extranos := caracteres_no_latinos(redaccion.respuesta):
-        avisos.append(f"caracteres de otro alfabeto: {extranos}")
+        avisos.append(f"redacción repetida ({motivo_repeticion})")
+    if problema := problema_de_escritura(redaccion.respuesta):
+        avisos.append(problema)
     tiempos["total"] = sum(tiempos.values())
     return Respuesta(pregunta, redaccion.respuesta, False, None, interp, paquete, redaccion,
                      avisos=avisos, tiempos=tiempos, descartadas=descartadas)

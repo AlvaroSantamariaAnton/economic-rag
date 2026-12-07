@@ -18,6 +18,7 @@ from src.config import TOP_K, UMBRAL_RERANKER
 from src.indice.buscar import Buscador, Resultado
 from src.inventario import Fuente, cargar_inventario
 from src.llm.interpretar import ULTIMO_ANIO, ANIO_INICIO_ALCANCE, ConsultaSerie, Interpretacion
+from src.series.catalogo import nombre_concepto
 from src.series.consultas import ConsultaSeries, Resumen, Serie, Variacion
 
 MENSAJE_ABSTENCION = "No dispongo de evidencia suficiente para responder"
@@ -217,7 +218,7 @@ def evidencias_cifras(interp: Interpretacion, series_db: ConsultaSeries) -> tupl
                 cifras.extend(encontradas)
             else:
                 periodo = str(desde) if desde == hasta else f"{desde}-{hasta}"
-                no_disponibles.append(f"{c.concepto} de {nombre} ({ambito_id}) en {periodo}")
+                no_disponibles.append(f"{nombre_concepto(c.concepto)} de {nombre} en {periodo}")
     for n, cifra in enumerate(cifras, 1):
         cifra.id = f"N{n}"
     return cifras, no_disponibles

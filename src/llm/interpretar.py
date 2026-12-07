@@ -17,6 +17,7 @@ from datetime import date
 from functools import lru_cache
 
 from src.llm.cliente import RespuestaLLM, llamar_json
+from src.series.catalogo import nombre_concepto
 from src.series.consultas import ConsultaSeries
 from src.series.equivalencias import con_equivalentes
 
@@ -195,13 +196,17 @@ class Interpretacion:
         return bool(self.consultas_series)
 
 
-def validar(interp: Interpretacion, datos: dict[str, set[str]] | None = None) -> Interpretacion:
+def validar(interp: Interpretacion, datos: dict[str, set[str]] | None = None,
+            nombres: dict[str, str] | None = None) -> Interpretacion:
     """Corrige lo incoherente y descarta lo inválido, dejando constancia en «avisos».
 
-    «datos» indica qué conceptos tienen datos en cada ámbito (por defecto, los de SQLite).
+    «datos» indica qué conceptos tienen datos en cada ámbito y «nombres» el nombre de cada
+    ámbito (por defecto, los de SQLite).
     """
     if datos is None:
         datos = catalogo()[3]
+    if nombres is None:
+        nombres = {a["ambito_id"]: a["nombre"] for a in catalogo()[2]}
     av = interp.avisos
     if interp.tipo == "fuera_de_alcance":
         if interp.fuera_de_alcance is None:
@@ -258,7 +263,8 @@ def validar(interp: Interpretacion, datos: dict[str, set[str]] | None = None) ->
         if sin_datos:
             av.append(f"{c.concepto}: sin datos en {', '.join(sin_datos)}")
         if not con_datos:
-            interp.datos_no_disponibles.append(f"{c.concepto} en {', '.join(pedidos)}")
+            interp.datos_no_disponibles.append(
+                f"{nombre_concepto(c.concepto)} de {', '.join(nombres.get(a, a) for a in pedidos)}")
             av.append(f"consulta descartada ({c.concepto}, {c.operacion}): ningún ámbito tiene datos")
             continue
         c.ambitos = con_datos

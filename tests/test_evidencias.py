@@ -78,3 +78,13 @@ def test_escala_de_cifras_grandes():
     assert escala(serie([47e6], "personas")) == (1e6, "millones de")
     assert escala(serie([24107.0]))[0] == 1.0
     assert escala(serie([1.4e6], "miles de personas"))[0] == 1.0
+
+
+def test_problema_de_escritura():
+    from src.consulta.responder import problema_de_escritura
+
+    bien = "La hiperinflación alemana se debió a la emisión de papel moneda sin respaldo. " * 4
+    assert problema_de_escritura(bien) == ""
+    assert problema_de_escritura(bien.replace("ó", "o").replace("í", "i")) == "texto sin tildes"
+    assert problema_de_escritura("Corta y sin tildes [N1]") == ""
+    assert problema_de_escritura(bien + " el सरकार").startswith("caracteres de otro alfabeto")

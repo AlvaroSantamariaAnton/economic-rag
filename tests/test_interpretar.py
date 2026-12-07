@@ -38,8 +38,9 @@ def test_ambito_sin_datos_del_concepto_se_quita_y_si_no_queda_ninguno_es_dato_no
     i = validar(_interp(consultas=[ConsultaSerie("pib_real", "serie", ["fmi:G163"], 2000, 2020)]), DATOS)
     # El equivalente bm:EMU sí tiene pib_real: se usa en su lugar.
     assert i.consultas_series[0].ambitos == ["bm:EMU"]
-    i = validar(_interp(consultas=[ConsultaSerie("desempleo", "valor", ["PRK"], 1995, 1995)]), DATOS)
-    assert i.consultas_series == [] and i.datos_no_disponibles == ["desempleo en PRK"]
+    i = validar(_interp(consultas=[ConsultaSerie("desempleo", "valor", ["PRK"], 1995, 1995)]), DATOS,
+                {"PRK": "Corea del Norte"})
+    assert i.consultas_series == [] and i.datos_no_disponibles == ["tasa de desempleo de Corea del Norte"]
 
 
 def test_consultas_repetidas_tras_ampliar_se_eliminan():
@@ -70,3 +71,11 @@ def test_con_equivalentes_sin_repetidos():
 def test_todos_los_agregados_equivalentes_existen_en_la_base():
     ids = {f[0] for f in sqlite3.connect(SERIES_SQLITE).execute("SELECT ambito_id FROM ambitos")}
     assert {a for grupo in GRUPOS.values() for a in grupo} <= ids
+
+
+@pytest.mark.skipif(not SERIES_SQLITE.is_file(), reason="falta la base de series")
+def test_todos_los_conceptos_tienen_nombre_legible():
+    from src.series.catalogo import NOMBRES_CONCEPTO
+
+    conceptos = {f[0] for f in sqlite3.connect(SERIES_SQLITE).execute("SELECT DISTINCT concepto FROM indicadores")}
+    assert conceptos <= set(NOMBRES_CONCEPTO)

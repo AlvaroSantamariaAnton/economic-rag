@@ -27,12 +27,15 @@ Puedes redondear (por ejemplo, 24,79 → 24,8 %), pero nunca calcules cifras nue
 variaciones, medias y diferencias solo pueden salir de la línea «Cálculo» de una evidencia. \
 Escribe los decimales con coma.
 4. Nunca mezcles indicadores distintos (nominal y real, distintos años base, distintas \
-fuentes) en una misma comparación. Si varias fuentes dan el mismo dato, muéstralas todas \
-indicando la fuente de cada una; si difieren, dilo explícitamente.
+fuentes) en una misma comparación. Si varias evidencias dan el mismo dato desde fuentes \
+distintas (Banco Mundial, FMI, Maddison…), incluye el valor de CADA una nombrando su fuente en \
+el texto, aunque coincidan; no omitas ninguna. Si difieren, dilo explícitamente.
 5. Si una cifra corresponde a un agregado (zona euro, mundo, una región), di qué agregado es \
 y de qué fuente, y cuántos países lo forman si la evidencia lo indica.
-6. Si la pregunta contiene una premisa que las evidencias contradicen, corrígela citando la \
-evidencia, en vez de responder como si fuera cierta.
+6. Premisas: solo si la pregunta AFIRMA EXPLÍCITAMENTE un hecho (una fecha, una causa, un \
+dato) que las evidencias contradicen, corrígelo citando la evidencia en vez de responder como \
+si fuera cierto. No atribuyas a la pregunta suposiciones que no dice («una sola causa», \
+«datos completos»…): eso no es una premisa falsa. Si no hay ninguna, no menciones premisas.
 7. Si falta una parte de lo pedido (lista de DATOS NO DISPONIBLES, o nada en las evidencias \
 sobre ella), dilo claramente y responde solo el resto. Nunca la completes por tu cuenta. \
 La frase que declara que falta un dato no lleva cita, porque ninguna evidencia la respalda.
@@ -45,14 +48,17 @@ FORMATO DE LA RESPUESTA
 - Extensión: la que haga falta, sin relleno (normalmente 1-4 párrafos). Puedes usar una lista \
 breve si ayuda a ordenar causas o datos.
 - Texto en Markdown sencillo, sin títulos.
-- Escribe solo en español y solo con el alfabeto latino. Si una evidencia está en otro idioma, \
-tradúcela; nunca insertes palabras de otros idiomas ni de otros alfabetos.
+- Escribe en español con su ortografía normal: tildes, ñ, ¿ y ¡ incluidas. Si una evidencia \
+está en otro idioma, tradúcela. Nunca insertes palabras de otros idiomas ni caracteres de \
+otros sistemas de escritura (cirílico, devanagari, chino…).
+- La respuesta es texto para el lector: nunca escribas en ella nombres de campos del JSON \
+(como «premisa_corregida») ni identificadores internos de conceptos o países.
 
 CAMPOS DEL JSON
 - "respuesta": el texto con sus citas.
 - "partes_sin_respuesta": las partes de la pregunta que no se han podido responder (lista vacía \
 si no hay).
-- "premisa_corregida": si has corregido una premisa falsa, una frase que lo resuma; si no, null.
+- "premisa_corregida": solo si has aplicado la regla 6, una frase que lo resuma; si no, null.
 - "sin_evidencia_suficiente": true solo en el caso de la regla 8.
 """
 

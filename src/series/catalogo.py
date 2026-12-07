@@ -80,3 +80,23 @@ INDICADORES = {
 
 def indicadores_de(fuente: str) -> list[Indicador]:
     return [i for i in INDICADORES.values() if i.fuente == fuente]
+
+
+# Nombre legible de cada concepto, para los textos que ve el usuario (p. ej. datos no disponibles).
+NOMBRES_CONCEPTO = {
+    "comercio_pib": "comercio exterior (% del PIB)",
+    "crecimiento_pib_real": "crecimiento del PIB real",
+    "desempleo": "tasa de desempleo",
+    "deuda_publica": "deuda pública (% del PIB)",
+    "inflacion_fin_periodo": "inflación a fin de periodo",
+    "inflacion_media": "inflación media anual",
+    "pib_nominal": "PIB nominal",
+    "pib_por_habitante_nominal": "PIB por habitante nominal",
+    "pib_por_habitante_real": "PIB por habitante real",
+    "pib_real": "PIB real",
+    "poblacion": "población",
+}
+
+
+def nombre_concepto(concepto: str) -> str:
+    return NOMBRES_CONCEPTO.get(concepto, concepto.replace("_", " "))
