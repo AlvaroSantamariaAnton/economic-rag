@@ -1,0 +1,224 @@
+"""Etapas 2 y 3: ejecutar la interpretación y montar el paquete de evidencias.
+
+Todo es código determinista; el LLM no interviene aquí.
+- Ruta documental: búsqueda con reranker y límite por fuente (D7). Los fragmentos
+  por debajo de UMBRAL_RERANKER se descartan.
+- Ruta numérica: cada consulta de la interpretación se ejecuta con las plantillas
+  SQL de src/series/consultas.py (D3), una serie por fuente y ámbito.
+- Las evidencias se numeran [D1], [D2]… (documentos) y [N1], [N2]… (cifras), cada
+  una con su procedencia completa, para que la respuesta pueda citarlas.
+- Abstención (decidida por código): si la pregunta está fuera de alcance, o si no
+  queda ninguna evidencia, no se llama al LLM de redacción.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+from src.config import TOP_K, UMBRAL_RERANKER
+from src.indice.buscar import Buscador, Resultado
+from src.inventario import Fuente, cargar_inventario
+from src.llm.interpretar import ULTIMO_ANIO, ANIO_INICIO_ALCANCE, ConsultaSerie, Interpretacion
+from src.series.consultas import ConsultaSeries, Resumen, Serie, Variacion
+
+MENSAJE_ABSTENCION = "No dispongo de evidencia suficiente para responder"
+MOTIVOS_ABSTENCION = {
+    "actualidad": "la pregunta trata de hechos recientes y las fuentes son históricas",
+    "fuera_de_periodo": "la pregunta trata de una época anterior a 1900, fuera del alcance",
+    "prediccion": "la pregunta pide una predicción y el sistema solo informa de datos pasados",
+    "consejo": "la pregunta pide un consejo personal o financiero, fuera del alcance",
+    "fuera_de_tema": "la pregunta no trata de historia económica",
+    "sin_evidencias": "no se ha encontrado ningún documento relevante ni dato aplicable",
+}
+MAX_PAISES_COMPOSICION = 30
+
+
+@dataclass
+class EvidenciaDocumento:
+    id: str
+    fuente_id: str
+    titulo: str
+    autor: str
+    url: str
+    ubicacion: str
+    texto: str
+    puntuacion: float  # del reranker
+
+
+@dataclass
+class EvidenciaCifra:
+    id: str
+    concepto: str
+    operacion: str
+    indicador: str            # nombre del indicador
+    unidad: str
+    precios: str              # corrientes, constantes… (vacío si no aplica)
+    anio_base: int | None
+    ambito: str               # nombre del ámbito
+    ambito_id: str
+    composicion: list[str]    # países del agregado, si la fuente la publica
+    fuente: str               # institución y título de la serie
+    url: str
+    fecha_descarga: str
+    datos: list[tuple[int, float]]
+    faltan: list[int]
+    calculo: str = ""         # resultado y fórmula de variaciones y resúmenes
+
+
+@dataclass
+class Paquete:
+    interpretacion: Interpretacion
+    documentos: list[EvidenciaDocumento] = field(default_factory=list)
+    cifras: list[EvidenciaCifra] = field(default_factory=list)
+    no_disponibles: list[str] = field(default_factory=list)
+    descartados: list[Resultado] = field(default_factory=list)  # fragmentos bajo el umbral (para el registro)
+    motivo_abstencion: str | None = None
+
+    @property
+    def abstencion(self) -> bool:
+        return self.motivo_abstencion is not None
+
+
+# --------------------------------------------------------------------------- formato
+
+def formato_valor(v: float) -> str:
+    """Valores grandes sin decimales; tasas y porcentajes con dos."""
+    return f"{v:,.0f}".replace(",", " ") if abs(v) >= 1000 else f"{v:.2f}"
+
+
+def rangos(anios: list[int]) -> str:
+    """[1900, 1901, 1902, 1950] → «1900-1902, 1950»."""
+    partes, inicio = [], None
+    for i, a in enumerate(anios):
+        inicio = a if inicio is None else inicio
+        if i + 1 == len(anios) or anios[i + 1] != a + 1:
+            partes.append(str(a) if inicio == a else f"{inicio}-{a}")
+            inicio = None
+    return ", ".join(partes)
+
+
+def texto_evidencias(p: Paquete) -> str:
+    """Las evidencias tal como las recibirá el LLM de redacción."""
+    bloques = []
+    for d in p.documentos:
+        bloques.append(f"[{d.id}] Documento: «{d.titulo}», {d.autor}. Ubicación: {d.ubicacion or 'documento completo'}.\n"
+                       f"Texto: {d.texto}")
+    for c in p.cifras:
+        unidad = c.unidad + (f"; precios {c.precios}" if c.precios else "") + \
+            (f", año base {c.anio_base}" if c.anio_base else "")
+        lineas = [f"[{c.id}] Cifra: {c.indicador} — {c.ambito} ({c.ambito_id}). Fuente: {c.fuente}.",
+                  f"Unidad: {unidad}."]
+        if c.composicion:
+            lineas.append(f"Agregado formado por {len(c.composicion)} países"
+                          + (f": {', '.join(c.composicion)}." if len(c.composicion) <= MAX_PAISES_COMPOSICION else "."))
+        lineas.append("Datos: " + "; ".join(f"{a}: {formato_valor(v)}" for a, v in c.datos) + ".")
+        if c.faltan:
+            lineas.append(f"Años sin dato: {rangos(c.faltan)}.")
+        if c.calculo:
+            lineas.append(f"Cálculo: {c.calculo}.")
+        bloques.append("\n".join(lineas))
+    if p.no_disponibles:
+        bloques.append("DATOS NO DISPONIBLES (declararlos en la respuesta): " + "; ".join(p.no_disponibles) + ".")
+    return "\n\n".join(bloques)
+
+
+# --------------------------------------------------------------------------- documentos
+
+def evidencias_documentales(buscador: Buscador, consulta: str, fuentes: dict[str, Fuente],
+                            umbral: float = UMBRAL_RERANKER) -> tuple[list[EvidenciaDocumento], list[Resultado]]:
+    resultados = buscador.buscar(consulta, k=TOP_K)
+    validos = [r for r in resultados if r.puntuacion_reranker is not None and r.puntuacion_reranker >= umbral]
+    descartados = [r for r in resultados if r not in validos]
+    evidencias = []
+    for n, r in enumerate(validos, 1):
+        f = fuentes.get(r.fuente_id)
+        evidencias.append(EvidenciaDocumento(
+            f"D{n}", r.fuente_id, f.titulo if f else r.fuente_id, f.autor_institucion if f else "",
+            f.url_origen if f else "", r.ubicacion, r.texto, round(r.puntuacion_reranker, 3)))
+    return evidencias, descartados
+
+
+# --------------------------------------------------------------------------- cifras
+
+def _periodo(c: ConsultaSerie, primer_anio: int) -> tuple[int, int]:
+    return (c.desde if c.desde is not None else primer_anio,
+            c.hasta if c.hasta is not None else ULTIMO_ANIO)
+
+
+def nombre_fuente(fuente: dict, indicador: dict) -> str:
+    """Institución, título del fichero sin la lista de códigos final y código de la serie concreta.
+
+    Un fichero puede contener varios indicadores (el WEO del FMI) y su título los nombra todos.
+    """
+    titulo = re.sub(r"\s*\([^()]*\)\s*$", "", fuente["titulo"])
+    return f"{fuente['autor_institucion']}, {titulo} (serie {indicador['codigo_origen']})"
+
+
+def _cifra(serie: Serie, c: ConsultaSerie, series_db: ConsultaSeries, calculo: str = "") -> EvidenciaCifra:
+    ind, amb, fue = serie.indicador, serie.ambito, serie.fuente
+    composicion = series_db.composicion(amb["ambito_id"]) if amb["tipo"] == "agregado" else []
+    return EvidenciaCifra(
+        id="", concepto=c.concepto, operacion=c.operacion, indicador=ind["nombre"], unidad=ind["unidad"],
+        precios=ind["precios"] or "", anio_base=ind["anio_base"], ambito=amb["nombre"], ambito_id=amb["ambito_id"],
+        composicion=composicion, fuente=nombre_fuente(fue, ind), url=fue["url_origen"],
+        fecha_descarga=fue["fecha_descarga"], datos=[(o.anio, o.valor) for o in serie.observaciones],
+        faltan=serie.faltan, calculo=calculo,
+    )
+
+
+def _formula_variacion(v: Variacion) -> str:
+    signo = "+" if v.cambio >= 0 else ""
+    a, b = formato_valor(v.valor_inicial), formato_valor(v.valor_final)
+    formula = f"({b} / {a} - 1) × 100" if v.unidad_cambio == "%" else f"{b} - {a}"
+    return f"variación {v.anio_inicial}-{v.anio_final} = {signo}{v.cambio:.2f} {v.unidad_cambio} (fórmula: {formula})"
+
+
+def _formula_resumen(r: Resumen) -> str:
+    return (f"media {formato_valor(r.media)}, mínimo {formato_valor(r.minimo[1])} en {r.minimo[0]}, "
+            f"máximo {formato_valor(r.maximo[1])} en {r.maximo[0]} ({r.formula})")
+
+
+def evidencias_cifras(interp: Interpretacion, series_db: ConsultaSeries) -> tuple[list[EvidenciaCifra], list[str]]:
+    cifras, no_disponibles = [], []
+    primer_anio = ANIO_INICIO_ALCANCE
+    for c in interp.consultas_series:
+        desde, hasta = _periodo(c, primer_anio)
+        for ambito_id in c.ambitos:
+            nombre = series_db.ambito(ambito_id)["nombre"]
+            if c.operacion == "variacion":
+                encontradas = [_cifra(v.serie, c, series_db, _formula_variacion(v))
+                               for v in series_db.variacion(c.concepto, ambito_id, desde, hasta)]
+            elif c.operacion == "resumen":
+                encontradas = [_cifra(r.serie, c, series_db, _formula_resumen(r))
+                               for r in series_db.resumen(c.concepto, ambito_id, desde, hasta)]
+            else:  # valor, serie y comparar: los datos tal cual
+                encontradas = [_cifra(s, c, series_db) for s in series_db.series(c.concepto, ambito_id, desde, hasta)]
+            if encontradas:
+                cifras.extend(encontradas)
+            else:
+                periodo = str(desde) if desde == hasta else f"{desde}-{hasta}"
+                no_disponibles.append(f"{c.concepto} de {nombre} ({ambito_id}) en {periodo}")
+    for n, cifra in enumerate(cifras, 1):
+        cifra.id = f"N{n}"
+    return cifras, no_disponibles
+
+
+# --------------------------------------------------------------------------- paquete
+
+def montar_paquete(interp: Interpretacion, buscador: Buscador | None, series_db: ConsultaSeries,
+                   fuentes: dict[str, Fuente] | None = None) -> Paquete:
+    p = Paquete(interp, no_disponibles=list(interp.datos_no_disponibles))
+    if interp.tipo == "fuera_de_alcance":
+        p.motivo_abstencion = interp.fuera_de_alcance or "fuera_de_tema"
+        return p
+    if interp.usa_documentos:
+        if buscador is None:
+            raise ValueError("La interpretación necesita documentos y no hay buscador")
+        fuentes = fuentes if fuentes is not None else {f.fuente_id: f for f in cargar_inventario()}
+        # Se busca con la pregunta original: es la configuración evaluada (secciones 3.1 y 3.2).
+        p.documentos, p.descartados = evidencias_documentales(buscador, interp.pregunta, fuentes)
+    if interp.usa_series:
+        p.cifras, faltan = evidencias_cifras(interp, series_db)
+        p.no_disponibles.extend(faltan)
+    if not p.documentos and not p.cifras:
+        p.motivo_abstencion = "sin_evidencias"
+    return p
