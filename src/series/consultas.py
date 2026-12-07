@@ -44,6 +44,19 @@ SQL_SERIE = """
     ORDER BY anio
 """
 SQL_CONCEPTOS = "SELECT DISTINCT concepto FROM indicadores ORDER BY concepto"
+SQL_AMBITOS = "SELECT ambito_id, nombre, tipo FROM ambitos ORDER BY tipo DESC, ambito_id"
+SQL_CONCEPTOS_POR_AMBITO = """
+    SELECT DISTINCT o.ambito_id, i.concepto
+    FROM observaciones o JOIN indicadores i USING (indicador_id)
+    WHERE o.es_estimacion = 0
+"""
+SQL_COBERTURA = """
+    SELECT i.*, MIN(o.anio) AS primer_anio, MAX(o.anio) AS ultimo_anio
+    FROM indicadores i JOIN observaciones o USING (indicador_id)
+    WHERE o.es_estimacion = 0
+    GROUP BY i.indicador_id
+    ORDER BY i.concepto, i.fuente
+"""
 
 
 # --------------------------------------------------------------------------- resultados
@@ -111,6 +124,21 @@ class ConsultaSeries:
 
     def conceptos(self) -> list[str]:
         return [f["concepto"] for f in self.db.execute(SQL_CONCEPTOS)]
+
+    def ambitos(self) -> list[dict]:
+        """Todos los países y agregados (primero países)."""
+        return [dict(f) for f in self.db.execute(SQL_AMBITOS)]
+
+    def conceptos_por_ambito(self) -> dict[str, set[str]]:
+        """Para cada ámbito, los conceptos con algún dato (sin estimaciones)."""
+        resultado: dict[str, set[str]] = {}
+        for f in self.db.execute(SQL_CONCEPTOS_POR_AMBITO):
+            resultado.setdefault(f["ambito_id"], set()).add(f["concepto"])
+        return resultado
+
+    def cobertura(self) -> list[dict]:
+        """Cada indicador con su primer y último año con datos (sin estimaciones)."""
+        return [dict(f) for f in self.db.execute(SQL_COBERTURA)]
 
     def indicadores(self, concepto: str) -> list[dict]:
         filas = [dict(f) for f in self.db.execute(SQL_INDICADORES_DE_CONCEPTO, {"concepto": concepto})]
