@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La memoria económica</title>
+  <link rel="stylesheet" href="/estaticos/estilo.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="marca">
+      <h1>La memoria económica</h1>
+      <p class="lema">Historia económica desde 1900, respondida solo con documentos y series citados.</p>
+    </div>
+
+    <form id="formulario" class="formulario" autocomplete="off">
+      <label for="pregunta" class="solo-lector">Tu pregunta</label>
+      <textarea id="pregunta" name="pregunta" rows="2" maxlength="500" required
+                placeholder="¿Qué provocó la hiperinflación alemana de 1923?"></textarea>
+      <button type="submit" id="boton">Preguntar</button>
+    </form>
+
+    <div class="ejemplos" aria-label="Preguntas de ejemplo">
+      <button type="button" class="ejemplo">¿Qué provocó la hiperinflación alemana de 1923?</button>
+      <button type="button" class="ejemplo">¿Cómo evolucionó el desempleo en España entre 2008 y 2015?</button>
+      <button type="button" class="ejemplo">¿Cómo afectó la crisis del petróleo de 1973 a la inflación de EE. UU.?</button>
+      <button type="button" class="ejemplo">¿Qué diferencias existen entre las crisis de 1929 y 2008?</button>
+    </div>
+  </header>
+
+  <p id="cargando" class="cargando" role="status" hidden>
+    Interpretando la pregunta, buscando evidencias y redactando. Suele tardar entre 5 y 10 segundos.
+  </p>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <main id="resultado" class="resultado" hidden>
+    <section class="columna-respuesta" aria-labelledby="titulo-respuesta">
+      <h2 id="titulo-respuesta" class="solo-lector">Respuesta</h2>
+      <p id="pregunta-respondida" class="pregunta-respondida"></p>
+      <p id="ruta" class="ruta"></p>
+      <div id="respuesta" class="respuesta"></div>
+      <div id="notas" class="notas"></div>
+
+      <section id="bloque-cifras" class="bloque" hidden aria-labelledby="titulo-cifras">
+        <h2 id="titulo-cifras">Evolución de las cifras</h2>
+        <figure id="grafico" class="grafico"></figure>
+      </section>
+
+      <section class="bloque" aria-labelledby="titulo-etapas">
+        <h2 id="titulo-etapas">Tiempo de cada etapa</h2>
+        <div id="etapas" class="etapas"></div>
+        <p id="coste" class="coste"></p>
+      </section>
+    </section>
+
+    <aside class="columna-evidencias" aria-labelledby="titulo-evidencias">
+      <h2 id="titulo-evidencias">Evidencias</h2>
+      <p class="explicacion">Cada cita de la respuesta remite a uno de estos documentos (D) o cifras (N).</p>
+      <ol id="evidencias" class="evidencias"></ol>
+    </aside>
+  </main>
+
+  <script src="/estaticos/app.js"></script>
+</body>
+</html>

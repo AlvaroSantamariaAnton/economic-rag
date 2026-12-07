@@ -1,5 +1,7 @@
 """Consulta completa desde la línea de comandos.
 
+Cada consulta se guarda en data/registros/ (etapa 7).
+
 Uso: python -m src.consulta "¿Cuál fue la inflación de España en 2022?" ["otra pregunta" ...]
      python -m src.consulta --evidencias "pregunta"   (muestra también las evidencias enviadas al LLM)
 """
@@ -7,6 +9,7 @@ Uso: python -m src.consulta "¿Cuál fue la inflación de España en 2022?" ["ot
 import sys
 
 from src.consulta.evidencias import texto_evidencias
+from src.consulta.registro import registrar
 from src.consulta.responder import responder
 from src.indice.buscar import Buscador
 from src.indice.modelos import obtener
@@ -21,6 +24,7 @@ def main() -> None:
     series_db = ConsultaSeries()
     for pregunta in preguntas:
         r = responder(pregunta, buscador, series_db)
+        registrar(r)
         i, p = r.interpretacion, r.paquete
         print("=" * 100)
         print(f"PREGUNTA: {pregunta}")

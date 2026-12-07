@@ -88,3 +88,20 @@ def test_problema_de_escritura():
     assert problema_de_escritura(bien.replace("ó", "o").replace("í", "i")) == "texto sin tildes"
     assert problema_de_escritura("Corta y sin tildes [N1]") == ""
     assert problema_de_escritura(bien + " el सरकार").startswith("caracteres de otro alfabeto")
+
+
+def test_registro_jsonl_de_una_abstencion(tmp_path):
+    import json
+
+    from src.consulta.registro import registrar
+    from src.consulta.responder import Respuesta
+
+    i = _interp("fuera_de_alcance", "actualidad")
+    p = montar_paquete(i, buscador=None, series_db=None)
+    r = Respuesta("pregunta", "No dispongo de evidencia suficiente para responder.", True, "actualidad", i, p, None,
+                  tiempos={"interpretar": 1.0, "evidencias": 0.0, "total": 1.0})
+    entrada = registrar(r, carpeta=tmp_path)
+    linea = json.loads(next(tmp_path.glob("consultas_*.jsonl")).read_text(encoding="utf-8"))
+    assert linea == entrada
+    assert linea["abstencion"] and linea["motivo_abstencion"] == "actualidad" and linea["redaccion"] is None
+    assert set(linea["prompts"]) == {"interpretar", "redactar"}

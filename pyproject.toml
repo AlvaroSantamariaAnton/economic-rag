@@ -7,7 +7,7 @@ authors = [
 ]
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
-dependencies = ["torch (>=2.11.0,<3.0.0)", "sentence-transformers (>=6.3.0,<7.0.0)", "chromadb (>=1.5.9,<2.0.0)", "pypdf (>=7.2.0,<8.0.0)", "pandas (>=3.1.2,<4.0.0)", "openpyxl (>=3.1.5,<4.0.0)", "openai (>=3.65.0,<4.0.0)", "python-dotenv (>=1.2.4,<2.0.0)"]
+dependencies = ["torch (>=2.11.0,<3.0.0)", "sentence-transformers (>=6.3.0,<7.0.0)", "chromadb (>=1.5.9,<2.0.0)", "pypdf (>=7.2.0,<8.0.0)", "pandas (>=3.1.2,<4.0.0)", "openpyxl (>=3.1.5,<4.0.0)", "openai (>=3.65.0,<4.0.0)", "python-dotenv (>=1.2.4,<2.0.0)", "fastapi (>=0.165.2,<0.166.0)", "uvicorn (>=0.56.0,<0.57.0)"]
 
 
 [build-system]

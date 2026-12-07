@@ -169,13 +169,16 @@ Los modelos de embeddings y el reranker se ejecutan en local y no cuentan como e
 
 | Decisión | Opciones | Estado |
 |---|---|---|
-| Modelo concreto de OpenAI | Modelos de la gama *mini* disponibles | Se fija al integrar el LLM, comparando calidad del JSON y coste |
-| Umbral del reranker | Valor entre la peor pregunta respondible y la mejor fuera del corpus | **Provisional: 0,5** (sección 3.2.1); se revisará con la consulta completa |
+| Modelo concreto de OpenAI | Modelos de la gama *mini* disponibles | **gpt-5.4-mini** (`MODELO_LLM` en `src/config.py`), con razonamiento bajo. En la evaluación de 35 preguntas *dev*: unos 0,4 céntimos y 5-7 s por respuesta completa |
+| Umbral del reranker | Valor entre la peor pregunta respondible y la mejor fuera del corpus | **0,5** (sección 3.2.1). Con la consulta completa, la abstención es correcta en las 35 preguntas *dev* |
 | Enriquecimiento de fragmentos | Sin enriquecer; resumen y entidades por fragmento generados con el LLM | Sugerido por el profesor; se decidirá según la calidad de las respuestas |
 
 ## 5. Despliegue y demostración
 
 - La aplicación se ejecuta en el equipo de desarrollo (GPU NVIDIA) y se accede a la interfaz web desde otro equipo mediante una red privada (Tailscale).
+- Arranque de la interfaz: `python -m uvicorn src.web.app:app --port 8000` (en local, http://localhost:8000). Para acceder por Tailscale se añade `--host 0.0.0.0` y se abre `http://<nombre-del-equipo-en-Tailscale>:8000`. El arranque tarda unos 20 s porque carga el modelo de embeddings y el reranker.
+- La página muestra la respuesta con sus citas como sellos ([D1], [N1]) que enlazan con cada evidencia, el registro de evidencias (fragmento, documento, ubicación, enlace; cifras con fuente, unidad y datos), el gráfico de las series dibujado por código, los avisos del sistema, el tiempo de cada etapa y el coste.
+- Cada consulta, desde la web o desde la línea de comandos (`python -m src.consulta "pregunta"`), se registra en `data/registros/consultas_<fecha>.jsonl` (etapa 7).
 - **Plan alternativo**: reinstalación en los equipos del aula (GPU AMD), trasladando el índice vectorial y la base SQLite ya calculados. Los embeddings de la pregunta y el reranker se ejecutarían en CPU (más lento); el LLM no cambia porque se usa por API.
 
 ## 6. Alcance

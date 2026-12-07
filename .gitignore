@@ -232,3 +232,6 @@ data/generado/*
 !data/generado/.gitkeep
 # Ficheros temporales de Office
 ~$*
+
+# Registros de consultas (etapa 7)
+data/registros/
