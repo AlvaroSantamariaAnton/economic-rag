@@ -120,7 +120,7 @@ _TRAMO_CITADO = re.compile(r"(.*?)((?:\s*\[[DN]\d+\])+)", re.S)
 _FIN_FRASE = re.compile(r"(?<=[.!?])\s+(?=[¿¡«\"(]?[A-ZÁÉÍÓÚÑ])|\n+")
 
 
-def comprobar_atribucion(texto: str, evidencias: str) -> list[str]:
+def comprobar_atribucion(texto: str, evidencias: str, exentos: set[str] = frozenset()) -> list[str]:
     """Cada país que nombra una frase debe aparecer en alguna de las evidencias que cita.
 
     Detecta atribuciones a un país de datos que proceden de un fragmento sobre otro
@@ -129,6 +129,10 @@ def comprobar_atribucion(texto: str, evidencias: str) -> list[str]:
     el texto y el país de la serie. Limitaciones: solo revisa la última frase antes
     de cada grupo de citas y solo frases que nombran un país; no ve el sujeto
     implícito («su PIB cayó…») ni las regiones.
+
+    «exentos»: países que no se comprueban. Se usa al corregir una premisa falsa
+    («Estados Unidos no adoptó el euro»): la frase nombra el país de la pregunta
+    para negar la premisa, y la evidencia que lo desmiente no tiene por qué nombrarlo.
     """
     paises_evidencia = {i: paises_en(b) for i, b in _BLOQUE_EVIDENCIA.findall(evidencias)}
     problemas = []
@@ -140,15 +144,21 @@ def comprobar_atribucion(texto: str, evidencias: str) -> list[str]:
         citadas = CITA.findall(m.group(2))
         respaldo = set().union(*(paises_evidencia.get(c, {}).keys() for c in citadas))
         for clave, forma in paises_en(frases[-1]).items():
-            if clave not in respaldo:
+            if clave not in respaldo and clave not in exentos:
                 problemas.append(f"«{forma}» con {''.join(f'[{c}]' for c in citadas)}")
     return [f"país sin respaldo en las evidencias citadas: {'; '.join(dict.fromkeys(problemas))}"] \
         if problemas else []
 
 
-def motivo_para_repetir(texto: str, evidencias: str) -> str:
+def paises_exentos(pregunta: str, redaccion: Redaccion) -> set[str]:
+    """Países de la pregunta si la redacción corrige una premisa falsa; si no, ninguno."""
+    return set(paises_en(pregunta)) if redaccion.premisa_corregida else set()
+
+
+def motivo_para_repetir(pregunta: str, redaccion: Redaccion, evidencias: str) -> str:
     """Motivo para repetir la redacción (escritura o atribución), o cadena vacía."""
-    return problema_de_escritura(texto) or "; ".join(comprobar_atribucion(texto, evidencias))
+    texto = redaccion.respuesta
+    return problema_de_escritura(texto) or         "; ".join(comprobar_atribucion(texto, evidencias, paises_exentos(pregunta, redaccion)))
 
 
 def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> Respuesta:
@@ -177,7 +187,7 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     # todas las tildes o atribuye a un país datos de otro: se repite la redacción, la
     # última vez con más razonamiento.
     for esfuerzo in ESFUERZO_REINTENTOS:
-        if not (motivo := motivo_para_repetir(redaccion.respuesta, evidencias)):
+        if not (motivo := motivo_para_repetir(pregunta, redaccion, evidencias)):
             break
         descartadas.append(redaccion)
         motivos.append(motivo)
@@ -189,7 +199,7 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     avisos = comprobar_citas(redaccion.respuesta, paquete)
     # Los números de la pregunta también valen (p. ej. el año de una premisa que se corrige).
     avisos += comprobar_cifras(redaccion.respuesta, f"{pregunta}\n{evidencias}")
-    avisos += comprobar_atribucion(redaccion.respuesta, evidencias)
+    avisos += comprobar_atribucion(redaccion.respuesta, evidencias, paises_exentos(pregunta, redaccion))
     if descartadas:
         avisos.append(f"redacción repetida {len(descartadas)} vez/veces ({'; '.join(motivos)})")
     if problema := problema_de_escritura(redaccion.respuesta):

@@ -55,3 +55,20 @@ def test_frase_sin_cita_no_se_comprueba():
 
 def test_frase_sin_pais_no_se_comprueba():
     assert comprobar_atribucion("La caída del PIB fue la mayor desde 1990. [D1]", EVIDENCIAS) == []
+
+
+def test_paises_exentos_no_se_comprueban():
+    texto = "Estados Unidos no adoptó el euro en 2002. [D1]"
+    assert comprobar_atribucion(texto, EVIDENCIAS)
+    assert comprobar_atribucion(texto, EVIDENCIAS, exentos={"USA"}) == []
+
+
+def test_solo_hay_exentos_si_se_corrige_una_premisa():
+    from types import SimpleNamespace
+    from src.consulta.responder import paises_exentos
+    pregunta = "¿Por qué Estados Unidos adoptó el euro en 2002?"
+    assert paises_exentos(pregunta, SimpleNamespace(premisa_corregida="No lo adoptó.")) == {"USA"}
+    assert paises_exentos(pregunta, SimpleNamespace(premisa_corregida=None)) == set()
+    # Sin premisa corregida (caso checo), el país de la pregunta se sigue comprobando.
+    checa = "¿Cómo afectó la crisis de 2008 a la República Checa?"
+    assert paises_exentos(checa, SimpleNamespace(premisa_corregida=None)) == set()
