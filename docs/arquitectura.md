@@ -30,7 +30,7 @@ flowchart TD
 ```
 
 - **Inventario de fuentes (`fuentes.csv`)**: identificador, título, autor o institución, URL de origen, fecha de descarga, licencia y tipo. Toda evidencia remite a una entrada de este inventario.
-- **Documentos**: se extrae el texto por página conservando la ubicación, se limpia y se fragmenta. Cada fragmento guarda documento, página y, cuando sea posible, tema y periodo.
+- **Documentos**: se extrae el texto por página conservando la ubicación, se limpia y se fragmenta. Cada fragmento guarda documento, página o párrafo y, cuando se puede detectar, la **sección** en la que empieza: el título de sección en los textos de Wikipedia y, en los PDF, el título con el que empieza una página (por ejemplo, el país en las notas por país de la CEPAL; sección 3.5).
 - **Series**: se normalizan a formato largo con una observación por fila: indicador, ámbito, año, valor, unidad, tipo de magnitud (nominal/real), año base, fuente, fichero y fila de origen.
 
 ### 2.2 Fase online: consulta
@@ -63,7 +63,7 @@ flowchart TD
 | 3. Evidencias | Código | Evidencias numeradas: `[D1]…` para documentos y `[N1]…` para cifras, cada una con su procedencia completa. |
 | Abstención | Código | Sin evidencias suficientes se devuelve el mensaje fijo sin invocar al LLM. Si solo hay evidencia parcial, se indica qué parte queda sin respaldo. |
 | 4. Redactar | LLM | Recibe solo la pregunta y el paquete de evidencias; responde citando cada afirmación. |
-| 5. Verificar | Código | Comprueba que las citas existen y que cada cifra de la respuesta aparece en las evidencias. |
+| 5. Verificar | Código | Comprueba que las citas existen, que cada cifra de la respuesta aparece en las evidencias y que cada país nombrado en una frase aparece en las evidencias que cita (sección 3.5). Si el texto está mal escrito (otro alfabeto, sin tildes) o atribuye un país sin respaldo, repite la redacción hasta dos veces; si persiste, la respuesta sale con un aviso. |
 | 6. Mostrar | Código | Respuesta, panel de evidencias (texto, documento, página, URL), tabla de cifras y latencia por etapa. |
 | 7. Registro | Código | Fichero JSONL por consulta: pregunta, interpretación, evidencias, prompt exacto enviado al LLM, respuesta y tiempos. |
 
@@ -165,12 +165,80 @@ Las métricas de recuperación apenas cambian porque solo exigen una fuente rele
 
 Los modelos de embeddings y el reranker se ejecutan en local y no cuentan como el único LLM del flujo.
 
+### 3.4 Ampliación del corpus guiada por la evaluación
+
+El corpus se ha ampliado por tandas. Cada tanda responde a huecos detectados con preguntas: las de validación *dev* y preguntas libres escritas sin mirar el corpus. Cuando una respuesta sale pobre o el sistema se abstiene sobre un tema que debería cubrir, se buscan fuentes para ese tema, se comprueban (que respondan, licencia, contenido) y se añaden a `fuentes.csv`.
+
+| Tanda | Documentos | Temas añadidos |
+|---|---|---|
+| Inicial | 18 | Informes del Banco de España, discursos y documentos históricos (evaluación de embeddings, 3.1) |
+| 2 | 63 | Sobre todo artículos de Wikipedia de los grandes episodios de 1914 a 2020, más ensayos de Federal Reserve History, informes de la OMC, del BCE y del BPI y el Informe Delors |
+| 3 | 88 | Más fuentes no enciclopédicas: Federal Reserve History, CEPAL, Comisión Europea, Parlamento Europeo, BERD, Banco de España (Plan de Estabilización), RedNIE, FMI |
+| 4 | 94 | Edad de Oro del capitalismo; transición postsoviética y terapia de choque (BERD 1999, Econlib) |
+| 5 | 115 | Años noventa (crisis asiática, rusa y del SME, Japón, puntocom), España (Pactos de la Moncloa, adhesión a la CEE, 1993), Argentina 2001, México 1994, inflación 2021-2023, crisis de 1979, economía soviética, ajuste estructural |
+
+Estado actual: **115 documentos, 9.275 fragmentos y unos 2,1 millones de palabras**. El objetivo orientativo de unos 200 documentos se sustituyó por este criterio: añadir fuentes donde la evaluación muestra un hueco.
+
+- **Peso de Wikipedia.** 52 de los 115 documentos son de Wikipedia, pero solo el 13 % de las palabras, porque los informes son mucho más largos. En la evaluación v9, el 58 % de los fragmentos que llegan al LLM son de Wikipedia: es la fuente más directa para preguntas generales. Las tandas 3 a 5 priorizaron fuentes institucionales siempre que se podían descargar. El FMI y el repositorio del Banco de España rechazan las descargas automáticas.
+- **Huecos conocidos.** La historia económica de África (solo el ajuste estructural), la URSS antes de 1985 en detalle y la mayoría de países pequeños fuera de los informes multipaís. Para esos países el sistema responde solo con series y lo declara.
+
+### 3.5 Atribución de datos entre países
+
+**Problema.** Los informes multipaís de la tanda 3 (CEPAL 2009, BERD 2009) introdujeron un error grave. A la pregunta «¿Cómo afectó la crisis de 2008 a la República Checa?», la respuesta atribuyó a la República Checa la caída del PIB del 3,6 % y la subida de los tipos de interés del 40,4 % al 43,3 %, que eran de **Brasil**. El fragmento recuperado estaba en mitad de la nota de la CEPAL sobre Brasil, pero no nombraba el país: el título «Brasil» había quedado en el fragmento anterior. La comprobación de cifras no lo detectó, porque los números sí estaban en las evidencias.
+
+Se aplicaron tres medidas, de la más general a la más concreta:
+
+1. **Regla de redacción** (`src/llm/redactar.py`, regla 5): cada dato se atribuye solo al país, región o periodo que la evidencia nombra explícitamente (en su texto, título o sección). Un fragmento que no dice de qué país habla no se atribuye al de la pregunta.
+2. **Sección en los fragmentos de los PDF** (`src/ingesta/fragmentacion.py`). La primera línea de una página se toma como título de sección cuando es corta (1 a 4 palabras), empieza en mayúscula, no tiene cifras ni está toda en mayúsculas (eso suelen ser títulos de cuadros) y no acaba a medias («Liberalisation and»). Además:
+   - solo **abre** sección si le sigue prosa (al menos 10 palabras y pocas cifras). Así se descartan etiquetas de gráficos («América del Sur» seguida de una lista de países), que habrían marcado 70 páginas como América del Sur;
+   - un título que no abre sección **cierra** la anterior;
+   - una sección dura **como mucho 15 páginas**: la nota por país más larga ocupa unas 14. Sin ese tope, el título de un recuadro («Pledge law») etiquetaba el 44 % del informe del BERD de 1999.
+
+   Resultado: las 27 notas por país de la CEPAL 2009 quedan etiquetadas, y el fragmento del error lleva ahora la sección «Brasil». Limitación: en el BERD el nombre del país está al final de la primera página, no al principio, y no se detecta. Las etiquetas que no son países («Executive summary») no afectan a la atribución.
+3. **Comprobación en código** (`comprobar_atribucion` en `src/consulta/responder.py`). Reconoce los países con una lista de nombres en español e inglés, variantes y gentilicios (`src/consulta/paises.py`). Los nombres que también son palabras corrientes («irán», «chile», «cuba») solo cuentan con mayúscula. En cada frase con cita, todo país nombrado debe aparecer en alguna de las evidencias citadas (título, sección, texto o país de la serie). Si no, se repite la redacción, y si persiste, se avisa. Al **corregir una premisa falsa** («Estados Unidos no adoptó el euro») no se comprueban los países de la pregunta: la frase los nombra para negar la premisa. Limitaciones: no ve el sujeto implícito («su PIB cayó…») ni las regiones, y solo revisa la última frase antes de cada grupo de citas.
+
+**Comprobación.**
+- Al repetir la redacción del caso checo con sus evidencias originales y el prompt nuevo, ninguna de 3 respuestas usa los datos de Brasil.
+- En 7 preguntas *dev* nuevas sobre países que solo aparecen en informes multipaís (Chile, México, Hungría, Letonia, Perú, Kenia, Portugal; resultados `respuestas_v8_paises`) no hay ningún error de atribución. En M11 (México), el fragmento de Brasil estaba entre las evidencias y no se usó.
+- En la evaluación v9, la comprobación dio un falso positivo (A14, la corrección de una premisa), que motivó la excepción descrita, y detectó una cita a una evidencia inexistente en una redacción que luego se repitió.
+
+### 3.6 Preguntas sobre la economía de un país
+
+La interpretación (etapa 1) clasifica como **mixta** (documentos y series) cualquier pregunta sobre un país o región concretos:
+- el **efecto de un episodio** («¿cómo afectó la crisis de 2008 a…?»): series de crecimiento, desempleo, inflación y deuda desde un año antes del episodio;
+- la **situación o evolución general** de su economía en un año o periodo («¿cómo era la economía de Portugal en los años cincuenta?»), aunque no se nombre ningún episodio.
+
+La segunda regla se añadió porque M16 (Portugal) salía como cualitativa, no encontraba documentos y se abstenía, aunque Maddison tiene su PIB por habitante. La interpretación pide las series aunque crea que no cubren esos años: decidir si un dato existe le toca al código, que consulta la cobertura y declara lo que falta. Con esta regla, M16 responde con las cifras de Maddison y declara que no hay crecimiento, inflación ni desempleo para esos años. En una pregunta libre («¿Cómo era la economía de Malaui respecto al resto del continente?») compara con el agregado de África subsahariana.
+
+### 3.7 Evaluación con el corpus de 115 documentos
+
+**Respuestas** (`respuestas_v9_115docs`, 56 preguntas *dev*):
+
+| | v8 (49 preguntas, 88 documentos) | v9 (56 preguntas, 115 documentos) |
+|---|---|---|
+| Abstención correcta | 49/49 | **56/56** |
+| Respuestas con avisos | 3 | 3 |
+| Latencia mediana | 7,6 s | 6,1 s |
+| Coste total | 0,24 $ | 0,29 $ (≈ 0,5 céntimos por respuesta) |
+
+Avisos de la v9: dos redacciones repetidas por caracteres de otro alfabeto o por una cita inexistente (la versión final, correcta) y el falso positivo de A14, corregido después (`respuestas_v9_a14`: sin avisos).
+
+**Recuperación** (`recuperacion_resumen_bge-m3_115docs_dev56.csv`, 31 preguntas con fuentes relevantes etiquetadas):
+
+| Configuración | Hit@5 | Recall@5 | MRR | Búsqueda |
+|---|---|---|---|---|
+| 63 documentos, 49 preguntas (subpreguntas) | 1,00 | 0,63 | 0,90 | — |
+| 115 documentos, reranker + límite | 0,935 | 0,53 | 0,86 | 292 ms |
+| **115 documentos, subpreguntas (configuración actual)** | 0,935 | 0,58 | 0,83 | 597 ms |
+
+La bajada se debe sobre todo a cómo se mide. Las fuentes relevantes de cada pregunta se etiquetaron antes de añadir 52 documentos, y una fuente nueva igual de relevante cuenta como fallo. Por ejemplo, en M10 (Japón y Alemania en los sesenta) se recuperan «Edad de oro del capitalismo» y «Década perdida (Japón)», que no figuran en sus etiquetas. Además, el conjunto de preguntas no es el mismo. Las respuestas (56/56, sin errores de contenido detectados) indican que la recuperación no ha empeorado en la práctica. La puntuación máxima de una pregunta fuera del corpus sigue en 0,40, por debajo del umbral de 0,5.
+
 ## 4. Decisiones pendientes
 
 | Decisión | Opciones | Estado |
 |---|---|---|
-| Modelo concreto de OpenAI | Modelos de la gama *mini* disponibles | **gpt-5.4-mini** (`MODELO_LLM` en `src/config.py`), con razonamiento bajo. En la evaluación de 35 preguntas *dev*: unos 0,4 céntimos y 5-7 s por respuesta completa |
-| Umbral del reranker | Valor entre la peor pregunta respondible y la mejor fuera del corpus | **0,5** (sección 3.2.1). Con la consulta completa, la abstención es correcta en las 35 preguntas *dev* |
+| Modelo concreto de OpenAI | Modelos de la gama *mini* disponibles | **gpt-5.4-mini** (`MODELO_LLM` en `src/config.py`), con razonamiento bajo. En la evaluación v9 (56 preguntas *dev*): unos 0,5 céntimos y 6 s de mediana por respuesta completa |
+| Umbral del reranker | Valor entre la peor pregunta respondible y la mejor fuera del corpus | **0,5** (sección 3.2.1). Con la consulta completa y 115 documentos, la abstención es correcta en las 56 preguntas *dev* (sección 3.7) |
 | Enriquecimiento de fragmentos | Sin enriquecer; resumen y entidades por fragmento generados con el LLM | Sugerido por el profesor; se decidirá según la calidad de las respuestas |
 
 ## 5. Despliegue y demostración
