@@ -2,6 +2,7 @@
 
 Uso: python -m src.evaluacion.respuestas --etiqueta v1 [--ids C01 A04 ...]
      python -m src.evaluacion.respuestas --etiqueta ensayo1 --fichero evaluacion/ensayo.txt
+     python -m src.evaluacion.respuestas --etiqueta test1 --conjunto test   (una sola vez, al final)
 
 Con --fichero se evalúan preguntas sueltas de un fichero de texto (una por línea; las
 líneas vacías y las que empiezan por # se ignoran), identificadas como E01, E02…
@@ -55,13 +56,15 @@ def main() -> None:
     parser.add_argument("--etiqueta", required=True, help="nombre de esta ejecución, p. ej. v1")
     parser.add_argument("--ids", nargs="+", help="evaluar solo estas preguntas")
     parser.add_argument("--fichero", type=Path, help="evaluar las preguntas de este fichero de texto")
+    parser.add_argument("--conjunto", choices=["dev", "test"], default="dev",
+                        help="conjunto del CSV de preguntas (por defecto, dev)")
     args = parser.parse_args()
 
     rutas = [RESULTADOS / f"respuestas_{args.etiqueta}.{ext}" for ext in ("csv", "md")]
     if existentes := [r.name for r in rutas if r.exists()]:
         parser.error(f"ya existen {', '.join(existentes)}; usa otra etiqueta")
 
-    origen = cargar_fichero(args.fichero) if args.fichero else cargar_preguntas()
+    origen = cargar_fichero(args.fichero) if args.fichero else cargar_preguntas(args.conjunto)
     preguntas = [p for p in origen if not args.ids or p["id"] in args.ids]
     buscador = Buscador(obtener("bge-m3"))
     series_db = ConsultaSeries()

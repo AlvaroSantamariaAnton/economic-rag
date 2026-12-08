@@ -57,9 +57,9 @@ VARIANTES = {  # nombre: (usar_reranker, max_por_fuente, buscar_por_subpreguntas
 }
 
 
-def cargar_preguntas() -> list[dict]:
+def cargar_preguntas(conjunto: str = "dev") -> list[dict]:
     with PREGUNTAS.open(encoding="utf-8-sig", newline="") as f:
-        return [p for p in csv.DictReader(f, delimiter=";") if p["conjunto"] == "dev"]
+        return [p for p in csv.DictReader(f, delimiter=";") if p["conjunto"] == conjunto]
 
 
 def metricas(fuentes_recuperadas: list[str], relevantes: set[str], k: int) -> tuple[float, float, float]:

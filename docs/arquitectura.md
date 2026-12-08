@@ -287,3 +287,35 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 - La estabilidad solo se ha medido en 3 preguntas. Otros temas poco cubiertos pueden variar igual.
 - El sistema es fiel a sus fuentes, también cuando una fuente se equivoca: en el ensayo 1 repitió, citándolo, un tipo de interés del BCE erróneo que da Wikipedia.
 - La interpretación escribe a veces una palabra en otro alfabeto dentro de una búsqueda («रूस»). Sin efecto apreciable, porque los embeddings son multilingües.
+
+### 3.9 Evaluación final con el conjunto *test*
+
+**Procedimiento.**
+- El sistema se congeló en un commit antes de lanzar el test, que se pasó **una sola vez** (`python -m src.evaluacion.respuestas --etiqueta test1 --conjunto test`).
+- El conjunto *test* tiene 30 preguntas que el sistema no había visto nunca: 17 escritas al comienzo del proyecto y 13 añadidas al final. Las 13 nuevas las redactó otra IA que no conocía ni el sistema ni sus fuentes, a partir solo del enunciado, y las revisó el autor. Quedan 56 preguntas *dev* y 30 *test* (65 % y 35 %).
+- Las respuestas se puntuaron con el mismo criterio que en la sección 3.8 (`evaluacion/resultados/puntuacion_test1.csv`). El resultado no se usa para cambiar el sistema evaluado.
+
+**Resultado** (`respuestas_test1`; coste total 0,15 $; latencia mediana 6,6 s):
+
+| Nota | Preguntas | |
+|---|---|---|
+| Cumple | 17 | 57 % |
+| Cumple con defecto menor | 7 | 23 % |
+| Parcial | 5 | 17 % |
+| No cumple | 1 | 3 % |
+
+- **Respuestas útiles (cumple o defecto menor): 24 de 30, el 80 %.** No se detectó ninguna información inventada ni ninguna premisa falsa aceptada.
+- **Abstención.** El script da 25/30, pero solo distingue «se abstiene / responde». Revisadas a mano:
+  - A07 (deflación en la zona euro en 2022) y A15 (Canadá en la Unión Europea) corrigen la premisa falsa citando evidencias, que es lo que pedía su comportamiento esperado: son aciertos.
+  - N15 (exportaciones de Chile) se abstiene con razón, porque el catálogo no tiene esa serie.
+  - N12 y T07 son abstenciones evitables (ver el primer patrón).
+- El resultado es peor que en *dev* (80 % de respuestas completas) y que en el segundo ensayo (77 %), como cabe esperar: el sistema se ajustó con esas preguntas y no con estas. **La cifra de referencia del sistema es la del test.**
+
+**Patrones de fallo (limitaciones):**
+1. **Sin plan B documental cuando falta la serie.** Una pregunta interpretada como cuantitativa no busca en los documentos. Si la serie no existe, se abstiene aunque el corpus trate el tema. Ejemplos: N12, la inflación argentina de 1989, cuya serie empieza en 1998, cuando hay documentos sobre la hiperinflación; T07, el paro en Europa occidental en los setenta.
+2. **Rupturas de las series.** El sistema no sabe que una serie cruza un cambio territorial. Es el único «no cumple»: en T06 (PIB de Alemania entre 1985 y 1995) da la variación sin advertir de la reunificación de 1990. Las trampas de definición (qué es «Europa», nominal frente a real, varias fuentes) sí las resuelve.
+3. **Cálculos no pedidos a la interpretación.** En M17, el sistema da la serie anual de crecimiento de Japón, pero no la tasa media que pide la pregunta. El código sabe calcularla (operación de resumen), pero la interpretación no la solicitó.
+4. **Temas finos poco cubiertos.** En C29 (el Plan Marshall y la escasez de dólares) y M18 (Nigeria en 1986), las respuestas son correctas pero genéricas.
+5. **Menores.** No nombrar en el texto la fuente de una cifra aislada (solo la cita) y una fórmula de chat al final de una respuesta.
+
+**Cambios posteriores.** Si después del test se corrige alguno de estos patrones para la demostración, se documentará aparte, indicando que esos cambios se han comprobado con las preguntas *dev* y el ensayo, no con este test. Medir la versión corregida a ciegas exigiría un conjunto *test* nuevo.

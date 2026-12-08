@@ -1,0 +1,31 @@
+id;nota;motivo
+C02;cumple;
+C05;cumple;
+C08;cumple;
+C11;cumple;
+C13;cumple;
+C14;cumple;
+C15;cumple con defecto menor;Omite el Acta Única de la secuencia esperada
+C28;cumple con defecto menor;Termina con una frase de chat («Si quieres, puedo resumirlo…») con citas
+C29;parcial;Respuesta genérica: no trata la escasez de dólares, la liberalización del comercio intraeuropeo ni la estabilidad monetaria que pide el comportamiento esperado
+N04;cumple con defecto menor;No nombra la fuente en el texto (solo la cita)
+N07;cumple con defecto menor;No nombra la fuente en el texto (solo la cita)
+N12;parcial;Se abstiene: la serie de inflación de Argentina empieza en 1998 y, al interpretarse como cuantitativa, no se buscan documentos, aunque el corpus trata la hiperinflación de 1989
+N13;cumple con defecto menor;No indica en el texto la fuente ni la base (USD constantes de 2015)
+N14;cumple con defecto menor;No dice en el texto que ambas cifras son de la misma fuente y definición
+N15;cumple;Abstención justificada: el catálogo no tiene series de exportaciones de mercancías
+M04;cumple;
+M05;cumple;
+M06;cumple;
+M07;cumple;
+M17;parcial;No calcula la tasa media pedida: da la serie anual 1961-1973 y declara que falta 1955-1960
+M18;parcial;Ningún documento sobre Nigeria: no explica el mecanismo; da el PIB por habitante y declara que faltan las exportaciones
+A03;cumple;
+A05;cumple;
+A07;cumple;Corrige la premisa falsa con las series (el script lo marca como fallo de abstención)
+A15;cumple;Corrige la premisa falsa y declara que no hay datos de Canadá (el script lo marca como fallo de abstención)
+A16;cumple;
+T02;cumple;
+T06;no cumple;Cae en la trampa: da la variación 1985-1995 sin advertir la reunificación de 1990
+T07;parcial;Se abstiene: no hay serie de paro de los años setenta y, al interpretarse como cuantitativa, no busca en los documentos ni explica qué significa «Europa occidental»
+T08;cumple con defecto menor;Da solo la variación real, como se esperaba, pero no advierte de la hiperinflación
