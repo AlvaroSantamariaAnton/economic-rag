@@ -1,0 +1,31 @@
+id;nota;motivo
+E01;cumple con defecto menor;Declara que faltan series mundiales de 1928-1935 que no se pedían
+E02;cumple;
+E03;cumple con defecto menor;No da cifras de las economías occidentales aunque existen agregados del Banco Mundial (OCDE, renta alta) desde 1960; nombres ya en español
+E04;cumple;
+E05;cumple;Ahora usa series de Rusia y Ucrania (antes, un agregado regional); repitió la redacción por atribución
+E06;cumple;
+E07;cumple;
+E08;cumple;Ahora da la lista completa de los 12 firmantes
+E09;cumple;Se abstiene: el corpus no tiene el tipo del BCE de junio de 2008 (antes repetía un error de Wikipedia)
+E10;cumple con defecto menor;No nombra la fuente en el texto (solo la cita)
+E11;parcial;Dice que no hay evidencias suficientes sobre las consecuencias de 1929 (en el ensayo 1 la comparación era completa): variación de la recuperación
+E12;cumple;
+E13;parcial;Dice que no hay información sobre 1980-2000 (en el ensayo 1 la había): variación de la recuperación
+E14;parcial;Dice que no hay información sobre la crisis de 2022 (en el ensayo 1 la había): variación de la recuperación
+E15;cumple;Sin el falso positivo de «servía»
+E16;cumple;Sin nombres en inglés
+E17;cumple;
+E18;cumple;Ya no interpreta mal la serie de comercio
+E19;cumple;
+E20;cumple;
+E21;parcial;Sigue absteniéndose aunque Maddison tiene datos de países europeos para 1929-1935 (arreglo 3, no aplicado)
+E22;cumple;Declara que no hay evidencia sobre Keynes y las criptomonedas; añade un dato real sobre Keynes y la Comisión Cunliffe
+E23;cumple;
+E24;cumple;
+E25;cumple;
+E26;cumple;
+E27;cumple;
+E28;cumple;
+E29;cumple;Ahora explica la relación con evidencias de la CEPAL (descalce de monedas, retirada de estímulos)
+E30;cumple;

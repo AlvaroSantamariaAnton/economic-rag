@@ -1,0 +1,31 @@
+id;nota;motivo
+E01;cumple;
+E02;cumple;
+E03;cumple con defecto menor;Declara que faltan cifras de «Advanced Economies» (nombre en inglés; el FMI empieza en 1980) cuando había agregados del Banco Mundial (OCDE, renta alta) desde 1960
+E04;cumple;
+E05;parcial;Mide la disolución de la URSS con el agregado «Europa y Asia Central (países IDA y BIRF)» sin explicar qué incluye y sin series de Rusia ni de otros países exsoviéticos
+E06;cumple;
+E07;cumple;
+E08;parcial;No da la lista completa de países firmantes (lo declara); solo se recupera un fragmento del preámbulo
+E09;parcial;No da el tipo de junio de 2008 (4 %) y repite un dato erróneo de Wikipedia (el BCE bajó de 4,25 % a 3,75 % en octubre de 2008, no a 1,25 %); la cita permite rastrearlo
+E10;cumple con defecto menor;No nombra la fuente en el texto (solo la cita)
+E11;cumple;
+E12;cumple;
+E13;parcial;Corregido tras revisar las evidencias: describe 1980-2000 con fragmentos del BERD sobre las economías en transición (antiguo bloque soviético), no sobre las occidentales
+E14;cumple;
+E15;cumple;Se repitió la redacción por un falso positivo de la comprobación de atribución («servía» tomado por Serbia)
+E16;cumple con defecto menor;Nombre del catálogo en inglés en la frase de datos que faltan («de Spain»)
+E17;cumple;
+E18;parcial;Interpreta mal una serie: presenta la caída del comercio del 40,92 % al 35,39 % del PIB como indicio de mayor apertura
+E19;cumple;
+E20;cumple;
+E21;parcial;Se abstiene pidiendo el agregado «Europa y Asia Central» (desde 1960) cuando Maddison tiene PIB por habitante de países europeos y de Europa occidental para 1929-1935
+E22;cumple;
+E23;cumple;
+E24;cumple;
+E25;cumple;
+E26;cumple;
+E27;cumple;
+E28;cumple;
+E29;parcial;Honesta (declara que las evidencias no explican la relación), pero no responde: hueco del corpus sobre deuda emergente en dólares y tipos de 2022
+E30;cumple;

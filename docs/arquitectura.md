@@ -176,10 +176,11 @@ El corpus se ha ampliado por tandas. Cada tanda responde a huecos detectados con
 | 3 | 88 | Más fuentes no enciclopédicas: Federal Reserve History, CEPAL, Comisión Europea, Parlamento Europeo, BERD, Banco de España (Plan de Estabilización), RedNIE, FMI |
 | 4 | 94 | Edad de Oro del capitalismo; transición postsoviética y terapia de choque (BERD 1999, Econlib) |
 | 5 | 115 | Años noventa (crisis asiática, rusa y del SME, Japón, puntocom), España (Pactos de la Moncloa, adhesión a la CEE, 1993), Argentina 2001, México 1994, inflación 2021-2023, crisis de 1979, economía soviética, ajuste estructural |
+| 6 | 122 | Crisis energética de 2021-2023 (incluido el Informe Anual 2022 del BCE, en español) y giro neoliberal de 1980-2000 (neoliberalismo, thatcherismo, Reaganomics), dos huecos detectados en el ensayo de la sección 3.8 |
 
-Estado actual: **115 documentos, 9.275 fragmentos y unos 2,1 millones de palabras**. El objetivo orientativo de unos 200 documentos se sustituyó por este criterio: añadir fuentes donde la evaluación muestra un hueco.
+Estado actual: **122 documentos, 9.671 fragmentos y unos 2,2 millones de palabras**. El objetivo orientativo de unos 200 documentos se sustituyó por este criterio: añadir fuentes donde la evaluación muestra un hueco.
 
-- **Peso de Wikipedia.** 52 de los 115 documentos son de Wikipedia, pero solo el 13 % de las palabras, porque los informes son mucho más largos. En la evaluación v9, el 58 % de los fragmentos que llegan al LLM son de Wikipedia: es la fuente más directa para preguntas generales. Las tandas 3 a 5 priorizaron fuentes institucionales siempre que se podían descargar. El FMI y el repositorio del Banco de España rechazan las descargas automáticas.
+- **Peso de Wikipedia.** 57 de los 122 documentos son de Wikipedia, pero solo el 14 % de las palabras, porque los informes son mucho más largos. En la evaluación v9, el 58 % de los fragmentos que llegan al LLM son de Wikipedia: es la fuente más directa para preguntas generales. Las tandas 3 a 5 priorizaron fuentes institucionales siempre que se podían descargar. El FMI y el repositorio del Banco de España rechazan las descargas automáticas.
 - **Huecos conocidos.** La historia económica de África (solo el ajuste estructural), la URSS antes de 1985 en detalle y la mayoría de países pequeños fuera de los informes multipaís. Para esos países el sistema responde solo con series y lo declara.
 
 ### 3.5 Atribución de datos entre países
@@ -253,3 +254,36 @@ La bajada se debe sobre todo a cómo se mide. Las fuentes relevantes de cada pre
 
 - **Mínimo**: etapas 1 a 7 en versión simple, con corpus real de documentos y series.
 - **Ampliaciones** (si hay tiempo): búsqueda híbrida y verificación más exhaustiva de la respuesta.
+
+### 3.8 Calidad de las respuestas: puntuación, ensayo y variación entre ejecuciones
+
+**Por qué.** El acierto en abstención (56/56) no dice si una respuesta es buena, y las comprobaciones en código solo detectan errores concretos (citas, cifras, países). Por eso cada respuesta se puntúa a mano con un criterio fijo, frente al comportamiento esperado: **cumple**, **cumple con defecto menor**, **parcial** o **no cumple**, con el motivo. Las notas están en `evaluacion/resultados/puntuacion_*.csv`.
+
+**Ensayo de la demostración.** Además de las preguntas *dev*, se escribieron 30 preguntas como las que podría hacer el profesor, sin mirar el corpus (`evaluacion/ensayo.txt`). Se evalúan con `python -m src.evaluacion.respuestas --etiqueta <etiqueta> --fichero evaluacion/ensayo.txt`: se numeran E01-E30 y no se comprueba la abstención, porque no tienen comportamiento esperado. Al ser preguntas que el sistema no había visto, el ensayo es la mejor estimación de cómo irá la demostración. Una vez usadas para corregir fallos, dejan de ser una medida a ciegas: esa función la cumple el conjunto *test*.
+
+| | Cumple | Defecto menor | Parcial | No cumple |
+|---|---|---|---|---|
+| v9 (56 *dev*) | 45 | 7 | 4 | 0 |
+| Ensayo 1 (30) | 20 | 3 | 7 | 0 |
+| Ensayo 2 (30), tras los arreglos | 23 | 3 | 4 | 0 |
+
+Ninguna respuesta inventa información ni acepta una premisa falsa. Las cuatro preguntas trampa del ensayo (Keynes y las criptomonedas, el PIB de Andorra en 1903, la inflación mensual de Mongolia, la empresa más rentable de 1937) se abstienen o lo declaran.
+
+**Fallos repetidos y arreglos.** Solo se corrigió lo que aparecía en varias respuestas:
+- **Conclusiones sin comprobar sobre las cifras.** «Japón superó a Alemania en todos los años salvo 1965» (falso: la superó todos), «aumento sostenido» (con un año de bajada) o una caída del comercio leída como «mayor apertura». Se añadió a la regla 3 de redacción: no calificar una serie ni comparar cifras salvo que lo cumplan todos los valores citados. Tras el cambio desaparecen los tres casos.
+- **Nombres en inglés en las respuestas** («Spain», «Czechia», «Advanced Economies»), copiados del catálogo de series. Se añadió una tabla con el nombre en español de los 224 países y 69 agregados (`src/series/nombres_ambitos.py`), aplicada a las evidencias de cifras y a los datos no disponibles.
+- **Falso positivo de la comprobación de atribución** («servía», del verbo *servir*, tomado por Serbia, por la grafía antigua «Servia»). Se quitó ese patrón.
+
+Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ejemplo, Maddison para Europa en 1929-1935 en lugar de un agregado del Banco Mundial que empieza en 1960. Afecta a pocas preguntas y cambiaría la interpretación de muchas.
+
+**Variación entre ejecuciones.** Entre el ensayo 1 y el 2, seis respuestas cambiaron de nota sin relación con los arreglos: tres mejoraron y tres empeoraron. Las que empeoraron (comparaciones de 1929 y 2008, del Estado en 1945-1973 y 1980-2000, y de las crisis energéticas de 1973 y 2022) decían que no había información sobre una de las partes. El diagnóstico se hizo en tres pasos:
+
+1. Se repitió la interpretación de esas tres preguntas tres veces. En las 9 ejecuciones dividió la pregunta en una búsqueda por cada parte. Buscar además con la pregunta original **empeora** los resultados: para 1973 frente a 2022 ningún fragmento supera el umbral. Se descartó esa solución.
+2. La causa eran **temas apenas cubiertos**: la crisis energética de 2022 solo aparecía de pasada en un artículo, y el giro neoliberal occidental no tenía ningún documento (en el ensayo 1 la respuesta usaba, sin advertirlo, fragmentos del BERD sobre los países del antiguo bloque soviético). Con un único fragmento flojo, cualquier variación de la búsqueda lo dejaba fuera.
+3. Se añadieron fuentes para esos temas (tanda 6) y la evaluación pasó a registrar las búsquedas realmente hechas (columna `busquedas`). Repetidas tres veces cada una (`respuestas_estab1` a `estab3`), las tres preguntas salen completas en las 9 ejecuciones.
+
+**Límites conocidos.**
+- La puntuación la hace la misma persona que ajusta el sistema.
+- La estabilidad solo se ha medido en 3 preguntas. Otros temas poco cubiertos pueden variar igual.
+- El sistema es fiel a sus fuentes, también cuando una fuente se equivoca: en el ensayo 1 repitió, citándolo, un tipo de interés del BCE erróneo que da Wikipedia.
+- La interpretación escribe a veces una palabra en otro alfabeto dentro de una búsqueda («रूस»). Sin efecto apreciable, porque los embeddings son multilingües.

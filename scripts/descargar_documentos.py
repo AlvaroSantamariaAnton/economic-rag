@@ -81,7 +81,8 @@ RECORTES = {
     "fed_nuevo": (r'<div id="article"', r'<div class="row footer|<footer'),
     "www.presidency.ucsb.edu": (r'<div class="field-docs-content"', r'<div class="field-docs-footnote"|<div class="field-docs-location"'),
     "www.federalreservehistory.org": (r'<div id="essayContent"', r'bibliography-component|related-box|<div id="footer"'),
-    "www.ecb.europa.eu": (r"<main", r'<div class="address-box|<footer'),
+    # Sin el cuestionario de opinión («¿Te ha gustado esta página?») que sigue al contenido.
+    "www.ecb.europa.eu": (r"<main", r'<div class="address-box|<div id="feedback"|<footer'),
     # Se corta antes de «Enlaces relacionados»: la fecha de actualización que sigue cambia
     # con cada revisión de la página y alteraría la huella sha256.
     "european-union.europa.eu": (r"<main", r"Enlaces relacionados|<footer"),

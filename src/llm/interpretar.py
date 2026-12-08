@@ -17,6 +17,7 @@ from datetime import date
 from functools import lru_cache
 
 from src.llm.cliente import RespuestaLLM, llamar_json
+from src.series.nombres_ambitos import nombre_ambito
 from src.series.catalogo import nombre_concepto
 from src.series.consultas import ConsultaSeries
 from src.series.equivalencias import con_equivalentes
@@ -222,7 +223,7 @@ def validar(interp: Interpretacion, datos: dict[str, set[str]] | None = None,
     if datos is None:
         datos = catalogo()[3]
     if nombres is None:
-        nombres = {a["ambito_id"]: a["nombre"] for a in catalogo()[2]}
+        nombres = {a["ambito_id"]: nombre_ambito(a["ambito_id"], a["nombre"]) for a in catalogo()[2]}
     av = interp.avisos
     if interp.tipo == "fuera_de_alcance":
         if interp.fuera_de_alcance is None:

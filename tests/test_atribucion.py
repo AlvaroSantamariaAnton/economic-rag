@@ -72,3 +72,8 @@ def test_solo_hay_exentos_si_se_corrige_una_premisa():
     # Sin premisa corregida (caso checo), el país de la pregunta se sigue comprobando.
     checa = "¿Cómo afectó la crisis de 2008 a la República Checa?"
     assert paises_exentos(checa, SimpleNamespace(premisa_corregida=None)) == set()
+
+
+def test_formas_del_verbo_servir_no_son_serbia():
+    assert paises_en("El oro servía de respaldo al dólar") == {}
+    assert set(paises_en("Serbia y la economía serbia")) == {"SRB"}

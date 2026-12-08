@@ -68,7 +68,7 @@ PAISES: dict[str, tuple[str, ...]] = {
     "RUS": ("rusia", "russia", "federacion de rusia", "russian federation", "rus[oa]s?", "russian"),
     "SUN": ("union sovietica", "urss", "soviet union", "ussr", "sovietic[oa]s?", "soviet"),
     "SMR": ("san marino",),
-    "SRB": ("serbia", "servia", "servi[oa]s?", "serbi[oa]s?"),
+    "SRB": ("serbia", "serbi[oa]s?"),  # no «servia»: es también «servía», de servir
     "SVK": ("eslovaquia", "slovakia", "slovak republic", "republica eslovaca", "eslovac[oa]s?", "slovak"),
     "SVN": ("eslovenia", "slovenia", "esloven[oa]s?", "slovenian"),
     "SWE": ("suecia", "sweden", "suec[oa]s?", "swedish"),

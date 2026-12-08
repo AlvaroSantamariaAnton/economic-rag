@@ -25,7 +25,10 @@ entre corchetes: [D1], [N2] o [D1][N1]. Cita solo identificadores que existan.
 3. Cifras: copia los valores tal como aparecen en las evidencias, con su unidad y su año. \
 Puedes redondear (por ejemplo, 24,79 → 24,8 %), pero nunca calcules cifras nuevas: las \
 variaciones, medias y diferencias solo pueden salir de la línea «Cálculo» de una evidencia. \
-Escribe los decimales con coma.
+Escribe los decimales con coma. No califiques una serie ni compares cifras («creció todos los \
+años», «aumento sostenido», «superó en todos los años salvo…», «indica mayor apertura») salvo \
+que lo cumplan TODOS los valores que citas; comprueba cada año antes de afirmarlo. Si no estás \
+seguro, da los valores sin calificarlos. Una cifra que baja nunca es indicio de que algo aumentó.
 4. Nunca mezcles indicadores distintos (nominal y real, distintos años base, distintas \
 fuentes) en una misma comparación. Si varias evidencias dan el mismo dato desde fuentes \
 distintas (Banco Mundial, FMI, Maddison…), incluye el valor de CADA una nombrando su fuente en \

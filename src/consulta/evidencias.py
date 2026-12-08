@@ -19,6 +19,7 @@ from src.config import MAX_DOCUMENTOS, TOP_K, UMBRAL_RERANKER
 from src.indice.buscar import Buscador, Resultado, combinar
 from src.inventario import Fuente, cargar_inventario
 from src.llm.interpretar import ULTIMO_ANIO, ANIO_INICIO_ALCANCE, ConsultaSerie, Interpretacion
+from src.series.nombres_ambitos import nombre_ambito
 from src.series.catalogo import nombre_concepto
 from src.series.consultas import ConsultaSeries, Resumen, Serie, Variacion
 
@@ -196,12 +197,12 @@ def escala(serie: Serie) -> tuple[float, str]:
 
 def _cifra(serie: Serie, c: ConsultaSerie, series_db: ConsultaSeries, calculo: str = "") -> EvidenciaCifra:
     ind, amb, fue = serie.indicador, serie.ambito, serie.fuente
-    composicion = series_db.composicion(amb["ambito_id"]) if amb["tipo"] == "agregado" else []
+    composicion = [nombre_ambito(p) for p in series_db.composicion(amb["ambito_id"])] if amb["tipo"] == "agregado" else []
     factor, prefijo = escala(serie)
     return EvidenciaCifra(
         id="", concepto=c.concepto, operacion=c.operacion, indicador=ind["nombre"],
         unidad=f"{prefijo} {ind['unidad']}" if prefijo else ind["unidad"],
-        precios=ind["precios"] or "", anio_base=ind["anio_base"], ambito=amb["nombre"], ambito_id=amb["ambito_id"],
+        precios=ind["precios"] or "", anio_base=ind["anio_base"], ambito=nombre_ambito(amb["ambito_id"], amb["nombre"]), ambito_id=amb["ambito_id"],
         composicion=composicion, fuente=nombre_fuente(fue, ind), url=fue["url_origen"],
         fecha_descarga=fue["fecha_descarga"], datos=[(o.anio, o.valor / factor) for o in serie.observaciones],
         faltan=serie.faltan, calculo=calculo,
@@ -228,7 +229,7 @@ def evidencias_cifras(interp: Interpretacion, series_db: ConsultaSeries) -> tupl
     for c in interp.consultas_series:
         desde, hasta = _periodo(c, primer_anio)
         for ambito_id in c.ambitos:
-            nombre = series_db.ambito(ambito_id)["nombre"]
+            nombre = nombre_ambito(ambito_id, series_db.ambito(ambito_id)["nombre"])
             if c.operacion == "variacion":
                 encontradas = [_cifra(v.serie, c, series_db, _formula_variacion(v))
                                for v in series_db.variacion(c.concepto, ambito_id, desde, hasta)]

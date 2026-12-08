@@ -1,0 +1,57 @@
+id;nota;motivo
+C01;cumple;
+C03;cumple;
+C04;cumple;
+C06;cumple;
+C07;cumple;
+C09;cumple;
+C10;cumple;
+C12;cumple;
+C16;cumple;
+C17;cumple;
+C18;cumple con defecto menor;La frase que declara que falta una cuantificación lleva citas (la regla 7 dice que no)
+C19;cumple;
+C20;cumple;
+C21;cumple;
+C22;cumple;
+C23;cumple;
+C24;cumple;
+C25;cumple;
+C26;cumple;
+C27;cumple;
+N01;cumple;
+N02;cumple;
+N03;cumple;
+N05;cumple;
+N06;cumple;
+N08;cumple con defecto menor;Declara que falta la inflación a fin de periodo de 1974, que no se pedía
+N09;cumple con defecto menor;Cifras con unidades confusas («800,53 miles de millones… a 2 689»)
+N10;cumple;
+N11;cumple;
+M01;parcial;Interpretada como cualitativa: no da cifras ni señala los límites de comparabilidad que pide el comportamiento esperado
+M02;cumple;
+M03;cumple;
+M08;cumple;
+M09;cumple;
+M10;parcial;Interpretada como cuantitativa (sin contexto documental ni declararlo) y con un error de comparación: dice que Japón no superó a Alemania en 1965 (5,82 % frente a 5,24 %) cuando la superó todos los años
+M11;cumple;
+M12;cumple;
+M13;cumple;
+M14;parcial;Solo series: ningún documento trata de Perú y no lo declara
+M15;cumple;
+M16;cumple con defecto menor;Dice «aumento sostenido» del PIB por habitante, pero en 1952 baja ligeramente
+A01;cumple;
+A02;cumple;
+A04;cumple;
+A06;cumple con defecto menor;Declara además la inflación a fin de periodo, que no se pedía
+A08;cumple;
+A09;cumple;
+A10;cumple;
+A11;cumple;
+A12;cumple;
+A13;cumple;
+A14;cumple con defecto menor;Aviso de atribución (falso positivo, corregido después; ver respuestas_v9_a14) y cita en la frase que declara la falta de evidencia
+T01;parcial;Usa «Europa y Asia Central» (58 países) sin advertir que incluye Asia Central ni ofrecer la UE o la zona euro
+T03;cumple;
+T04;cumple;
+T05;cumple con defecto menor;No explica qué significa «más rica» más allá de «según este indicador»
