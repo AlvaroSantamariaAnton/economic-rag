@@ -36,6 +36,8 @@ _FINALES_INCOMPLETOS = {
 }
 
 
+# Las notas por país más largas del corpus (CEPAL 2009) ocupan unas 14 páginas.
+PAGINAS_MAXIMAS_SECCION = 15
 _PALABRAS_PROSA = 10  # la línea siguiente a un título de sección es prosa, no un cuadro
 
 
@@ -98,9 +100,10 @@ def _frases(bloques: list[Bloque], maximo: int, titulos_de_pagina: bool = False)
     Un bloque que es un título de sección no produce frases: cambia la sección
     de las frases siguientes. Con «titulos_de_pagina» (PDF), una página que
     empieza por un título también cambia la sección, desde esa página (véase
-    titulo_de_pagina).
+    titulo_de_pagina). Esa sección dura como mucho PAGINAS_MAXIMAS_SECCION
+    páginas, para que un título mal detectado no etiquete el resto del documento.
     """
-    frases, seccion = [], None
+    frases, seccion, pagina_seccion = [], None, None
     for numero, texto in bloques:
         plano = re.sub(r"\s+", " ", texto).strip()
         if not plano:
@@ -110,7 +113,9 @@ def _frases(bloques: list[Bloque], maximo: int, titulos_de_pagina: bool = False)
             continue
         if titulos_de_pagina and (titulo_pagina := titulo_de_pagina(texto)):
             titulo, abre_seccion = titulo_pagina
-            seccion = titulo if abre_seccion else None
+            seccion, pagina_seccion = (titulo, numero) if abre_seccion else (None, None)
+        elif pagina_seccion is not None and numero - pagina_seccion >= PAGINAS_MAXIMAS_SECCION:
+            seccion, pagina_seccion = None, None
         for frase in _FIN_DE_FRASE.split(plano):
             palabras = frase.split()
             for i in range(0, len(palabras), maximo):

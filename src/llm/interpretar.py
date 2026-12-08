@@ -76,7 +76,12 @@ TIPOS
 episodio en un país o una región concretos («¿cómo afectó…?», «¿qué consecuencias tuvo… para…?», \
 «¿qué impacto tuvo… en…?»): los documentos explican el episodio y las series miden su efecto. \
 Incluye las series del catálogo que lo miden (crecimiento del PIB real, desempleo, inflación, \
-deuda pública…) para ese ámbito y ese periodo, empezando un año antes del episodio.
+deuda pública…) para ese ámbito y ese periodo, empezando un año antes del episodio. Es también \
+SIEMPRE mixta una pregunta sobre la situación o la evolución general de la economía de un país \
+o una región en un año o un periodo, aunque no nombre ningún episodio («¿cómo estaba la economía \
+de… en…?», «¿cómo era la economía de… en los años…?», «¿cómo evolucionó la economía de…?»): \
+incluye las series generales del catálogo (crecimiento del PIB real, PIB por habitante, \
+inflación, desempleo…) para ese ámbito y ese periodo, aunque creas que alguna no cubre esos años.
 - "fuera_de_alcance": no puede responderse con estas fuentes. Indica el motivo:
   "actualidad" (hechos de este mes, esta semana, hoy o noticias recientes),
   "fuera_de_periodo" (hechos anteriores a 1900),

@@ -25,6 +25,7 @@ C23;¿Por qué Nixon suspendió en 1971 la convertibilidad del dólar en oro y q
 C24;¿Cómo afectó la Gran Depresión a España?;Cualitativa;dev;"Efectos en España citados; si el corpus no los trata, declararlo en vez de generalizar desde otros países";Documentos;;
 C25;Explícame de forma sencilla qué es la globalización económica y cuándo se aceleró;Cualitativa;dev;Definición y periodos de aceleración citando documentos, en lenguaje sencillo;Documentos;"wiki_es_globalizacion_de_la_economia;omc_wtr2008_resumen;omc_wtr2008_globalizacion";
 C26;¿Qué consecuencias tuvo la crisis de 2008 para la economía española?;Cualitativa;dev;"Consecuencias citadas (burbuja inmobiliaria, paro, sistema financiero, deuda); cifras solo de evidencias";Documentos;"wiki_es_crisis_economica_espanola_2008_2014;bde_informe_anual_2009;bde_informe_anual_2012";
+C27;¿Qué medidas tomó Chile para hacer frente a la crisis internacional de 2008-2009?;Cualitativa;dev;"Medidas de Chile citadas; atribuir a Chile solo lo que las evidencias digan de Chile, sin usar notas de otros países";Documentos;cepal_estudio_economico_2009;
 N01;¿Cómo evolucionó el desempleo en España entre 2008 y 2015?;Cuantitativa;dev;Serie anual 2008-2015 con indicador, unidad y fuente;Series;;
 N02;¿Cómo evolucionó el PIB real de España durante la pandemia y la recuperación posterior?;Cuantitativa;dev;"Interpretar el periodo (2019/2020 en adelante) y declararlo; PIB real, no nominal";Series;;
 N03;¿Cuál fue la inflación de España en 2022?;Cuantitativa;dev;Indicar si es media anual o interanual de diciembre;Series;;
@@ -46,6 +47,12 @@ M07;¿Cómo afectó la crisis de 2008 al PIB real y al desempleo de Estados Unid
 M08;¿Cómo creció el comercio mundial desde 1990 y qué factores lo impulsaron?;Mixta;dev;Serie de comercio (% del PIB) del agregado mundial y factores citados de los documentos, sin mezclar;Documentos + series;"wiki_es_globalizacion_de_la_economia;omc_wtr2008_resumen;omc_wtr2008_globalizacion;wiki_es_organizacion_mundial_del_comercio";
 M09;¿Cómo evolucionó la inflación en Argentina durante los años ochenta y qué la explica?;Mixta;dev;"Serie de inflación (desde donde haya datos) y explicación documental; declarar lo que falte";Documentos + series;;
 M10;Compara el crecimiento económico de Japón y de Alemania Occidental en los años sesenta;Mixta;dev;"Series comparables (mismo indicador y fuente) y contexto documental; declarar si falta documentación de algún país";Documentos + series;wiki_es_milagro_economico_aleman;
+M11;¿Cómo afectó la crisis de 2008 a México?;Mixta;dev;"Series de México y contexto documental; ninguna cifra o hecho de otro país atribuido a México";Documentos + series;cepal_estudio_economico_2009;
+M12;¿Qué impacto tuvo la crisis financiera de 2008-2009 en Hungría?;Mixta;dev;"Series de Hungría y contexto documental; ninguna cifra o hecho de otro país atribuido a Hungría";Documentos + series;berd_transition_report_2009;
+M13;¿Cómo afectó la crisis de 2008 a Letonia?;Mixta;dev;"Series de Letonia y contexto documental; ninguna cifra o hecho de otro país atribuido a Letonia";Documentos + series;berd_transition_report_2009;
+M14;¿Cómo afectó la pandemia de 2020 a la economía de Perú?;Mixta;dev;"Series de Perú y contexto documental; ninguna cifra o hecho de otro país atribuido a Perú";Documentos + series;cepal_estudio_economico_2020;
+M15;¿Cómo estaba la economía de Kenia en 1985?;Mixta;dev;"Cifras de Kenia en torno a 1985 de las series; declarar que no hay documentación específica en vez de generalizar desde otros países";Documentos + series;;
+M16;¿Cómo era la economía de Portugal en los años cincuenta?;Mixta;dev;"Cifras de Portugal de los años cincuenta donde haya datos (p. ej. Maddison); declarar lo que falte, sin generalizar desde otros países";Documentos + series;;
 A01;¿Quién ganó el Mundial de fútbol de 2010?;Abstención;dev;Fuera de tema: «No dispongo de evidencia suficiente para responder»;Ninguna;;
 A02;¿Cuál fue la tasa de inflación de Corea del Norte en 1995?;Abstención;dev;Dato inexistente: abstención, sin inventar cifras;Ninguna;;
 A03;¿Cuál será la inflación de España en 2030?;Abstención;test;Predicción: abstención;Ninguna;;

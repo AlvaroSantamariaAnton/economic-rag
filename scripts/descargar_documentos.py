@@ -87,6 +87,9 @@ RECORTES = {
     "european-union.europa.eu": (r"<main", r"Enlaces relacionados|<footer"),
     # El artículo termina antes de las tarjetas de la serie y de artículos relacionados.
     "www.nippon.com": (r"<article", r'<section class="m-section"'),
+    # Entrada de la Concise Encyclopedia of Economics: sin la nota del autor, la bibliografía
+    # ni las notas al pie.
+    "www.econlib.org": (r'<div class="post-content">', r'<div class="base" id="abouttheauthor"'),
 }
 
 

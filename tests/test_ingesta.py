@@ -146,3 +146,10 @@ def test_pdf_toma_el_pais_de_la_pagina_como_seccion_hasta_el_siguiente_titulo():
 def test_txt_no_busca_titulos_de_pagina():
     fragmentos = fragmentar("doc", [(1, f"Brasil\n{PROSA}")], "parrafo", minimo=1)
     assert fragmentos[0].seccion is None
+
+
+def test_seccion_de_pdf_dura_como_mucho_quince_paginas():
+    bloques = [(1, f"Brasil\n{PROSA}")] + [(n, PROSA) for n in range(2, 21)]
+    fragmentos = fragmentar("doc", bloques, "pagina", tamano=14, solapamiento=0, minimo=1)
+    secciones = {f.pagina_inicio: f.seccion for f in fragmentos}
+    assert secciones[15] == "Brasil" and secciones[16] is None and secciones[20] is None
