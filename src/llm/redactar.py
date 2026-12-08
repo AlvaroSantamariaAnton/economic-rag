@@ -31,7 +31,10 @@ fuentes) en una misma comparación. Si varias evidencias dan el mismo dato desde
 distintas (Banco Mundial, FMI, Maddison…), incluye el valor de CADA una nombrando su fuente en \
 el texto, aunque coincidan; no omitas ninguna. Si difieren, dilo explícitamente.
 5. Si una cifra corresponde a un agregado (zona euro, mundo, una región), di qué agregado es \
-y de qué fuente, y cuántos países lo forman si la evidencia lo indica.
+y de qué fuente, y cuántos países lo forman si la evidencia lo indica. Atribuye cada dato \
+solo al país, región o periodo que la evidencia nombra explícitamente (en su texto o en su \
+título, sección o ubicación). Si un fragmento no dice a qué país se refiere, no supongas que \
+es el de la pregunta: úsalo solo como contexto general sin atribuirle país, o no lo uses.
 6. Premisas: solo si la pregunta AFIRMA EXPLÍCITAMENTE un hecho (una fecha, una causa, un \
 dato) que las evidencias contradicen, corrígelo citando la evidencia en vez de responder como \
 si fuera cierto. No atribuyas a la pregunta suposiciones que no dice («una sola causa», \

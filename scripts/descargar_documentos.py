@@ -82,6 +82,11 @@ RECORTES = {
     "www.presidency.ucsb.edu": (r'<div class="field-docs-content"', r'<div class="field-docs-footnote"|<div class="field-docs-location"'),
     "www.federalreservehistory.org": (r'<div id="essayContent"', r'bibliography-component|related-box|<div id="footer"'),
     "www.ecb.europa.eu": (r"<main", r'<div class="address-box|<footer'),
+    # Se corta antes de «Enlaces relacionados»: la fecha de actualización que sigue cambia
+    # con cada revisión de la página y alteraría la huella sha256.
+    "european-union.europa.eu": (r"<main", r"Enlaces relacionados|<footer"),
+    # El artículo termina antes de las tarjetas de la serie y de artículos relacionados.
+    "www.nippon.com": (r"<article", r'<section class="m-section"'),
 }
 
 
@@ -165,7 +170,9 @@ def descargar(url: str, intentos: int = 5) -> bytes:
     """Descarga una URL. Si el servidor pide esperar (429/503), espera lo que indica y reintenta."""
     for intento in range(intentos):
         try:
-            with urlopen(Request(url, headers={"User-Agent": AGENTE}), timeout=90) as respuesta:
+            # Algunos servidores (el FMI) rechazan con 403 las peticiones sin cabecera Accept.
+            cabeceras = {"User-Agent": AGENTE, "Accept": "*/*"}
+            with urlopen(Request(url, headers=cabeceras), timeout=90) as respuesta:
                 return respuesta.read()
         except HTTPError as error:
             if error.code not in (429, 503) or intento == intentos - 1:

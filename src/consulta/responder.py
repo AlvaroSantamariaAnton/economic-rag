@@ -10,6 +10,7 @@ import time
 import unicodedata
 from dataclasses import dataclass, field
 
+from src.consulta.paises import paises_en
 from src.consulta.evidencias import MENSAJE_ABSTENCION, MOTIVOS_ABSTENCION, Paquete, montar_paquete, texto_evidencias
 from src.indice.buscar import Buscador
 from src.llm.interpretar import Interpretacion, interpretar
@@ -112,6 +113,44 @@ def comprobar_cifras(texto: str, evidencias: str) -> list[str]:
         if no_encontradas else []
 
 
+_BLOQUE_EVIDENCIA = re.compile(r"^\[([DN]\d+)\] (.*?)(?=\n\n\[[DN]\d+\] |\n\nDATOS NO DISPONIBLES|\Z)", re.S | re.M)
+# Un tramo de la respuesta que termina en una o varias citas seguidas.
+_TRAMO_CITADO = re.compile(r"(.*?)((?:\s*\[[DN]\d+\])+)", re.S)
+# Fin de frase: punto o cierre de interrogación/exclamación seguido de mayúscula, o salto de línea.
+_FIN_FRASE = re.compile(r"(?<=[.!?])\s+(?=[¿¡«\"(]?[A-ZÁÉÍÓÚÑ])|\n+")
+
+
+def comprobar_atribucion(texto: str, evidencias: str) -> list[str]:
+    """Cada país que nombra una frase debe aparecer en alguna de las evidencias que cita.
+
+    Detecta atribuciones a un país de datos que proceden de un fragmento sobre otro
+    (p. ej. cifras de la nota de la CEPAL sobre Brasil en una respuesta sobre la
+    República Checa). En una evidencia cuentan el título, la ubicación (sección),
+    el texto y el país de la serie. Limitaciones: solo revisa la última frase antes
+    de cada grupo de citas y solo frases que nombran un país; no ve el sujeto
+    implícito («su PIB cayó…») ni las regiones.
+    """
+    paises_evidencia = {i: paises_en(b) for i, b in _BLOQUE_EVIDENCIA.findall(evidencias)}
+    problemas = []
+    for m in _TRAMO_CITADO.finditer(texto):
+        tramo = re.sub(r"EE\.\s*UU\.", "EE.UU.", m.group(1))  # no es fin de frase
+        frases = [f for f in _FIN_FRASE.split(tramo) if f.strip()]
+        if not frases:
+            continue
+        citadas = CITA.findall(m.group(2))
+        respaldo = set().union(*(paises_evidencia.get(c, {}).keys() for c in citadas))
+        for clave, forma in paises_en(frases[-1]).items():
+            if clave not in respaldo:
+                problemas.append(f"«{forma}» con {''.join(f'[{c}]' for c in citadas)}")
+    return [f"país sin respaldo en las evidencias citadas: {'; '.join(dict.fromkeys(problemas))}"] \
+        if problemas else []
+
+
+def motivo_para_repetir(texto: str, evidencias: str) -> str:
+    """Motivo para repetir la redacción (escritura o atribución), o cadena vacía."""
+    return problema_de_escritura(texto) or "; ".join(comprobar_atribucion(texto, evidencias))
+
+
 def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> Respuesta:
     tiempos = {}
     t = time.perf_counter()
@@ -134,10 +173,11 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     evidencias = texto_evidencias(paquete)
     redaccion = redactar(pregunta, evidencias)
     descartadas, motivos = [], []
-    # El modelo a veces (~5 % de las respuestas) inserta palabras de otro alfabeto o quita
-    # todas las tildes: se repite la redacción, la última vez con más razonamiento.
+    # El modelo a veces (~5 % de las respuestas) inserta palabras de otro alfabeto, quita
+    # todas las tildes o atribuye a un país datos de otro: se repite la redacción, la
+    # última vez con más razonamiento.
     for esfuerzo in ESFUERZO_REINTENTOS:
-        if not (motivo := problema_de_escritura(redaccion.respuesta)):
+        if not (motivo := motivo_para_repetir(redaccion.respuesta, evidencias)):
             break
         descartadas.append(redaccion)
         motivos.append(motivo)
@@ -149,6 +189,7 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
     avisos = comprobar_citas(redaccion.respuesta, paquete)
     # Los números de la pregunta también valen (p. ej. el año de una premisa que se corrige).
     avisos += comprobar_cifras(redaccion.respuesta, f"{pregunta}\n{evidencias}")
+    avisos += comprobar_atribucion(redaccion.respuesta, evidencias)
     if descartadas:
         avisos.append(f"redacción repetida {len(descartadas)} vez/veces ({'; '.join(motivos)})")
     if problema := problema_de_escritura(redaccion.respuesta):

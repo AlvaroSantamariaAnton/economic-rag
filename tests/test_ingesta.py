@@ -1,4 +1,4 @@
-from src.ingesta.fragmentacion import fragmentar, ventanas
+from src.ingesta.fragmentacion import fragmentar, titulo_de_pagina, ventanas
 from src.ingesta.limpieza import (
     normalizar_caracteres,
     quitar_cabeceras,
@@ -109,3 +109,40 @@ def test_titulos_de_seccion_van_a_metadatos_y_no_al_texto():
 
 def test_documento_sin_titulos_no_tiene_seccion():
     assert all(f.seccion is None for f in fragmentar("doc", _bloques(10), "pagina", tamano=50, minimo=1))
+
+
+PROSA = "La crisis internacional interrumpió la trayectoria de crecimiento que se registraba desde 2003."
+
+
+def test_titulo_de_pagina_seguido_de_prosa_abre_seccion():
+    assert titulo_de_pagina(f"Brasil\n{PROSA}") == ("Brasil", True)
+    assert titulo_de_pagina(f"Trinidad y Tabago\n{PROSA}") == ("Trinidad y Tabago", True)
+
+
+def test_titulo_de_pagina_seguido_de_cuadro_o_lista_no_abre_seccion():
+    assert titulo_de_pagina("América del Sur\nVenezuela (Rep. Bol. de)\nChile") == ("América del Sur", False)
+    assert titulo_de_pagina("Capítulo II\nPolíticas para el empleo") == ("Capítulo II", False)
+
+
+def test_lineas_que_no_son_titulos_de_pagina():
+    assert titulo_de_pagina(f"BRASIL: PRINCIPALES INDICADORES\n{PROSA}") is None  # título de cuadro
+    assert titulo_de_pagina(f"Liberalisation and\n{PROSA}") is None  # línea a medias
+    assert titulo_de_pagina(f"por el segmento informal.\n{PROSA}") is None  # continuación de frase
+    assert titulo_de_pagina(f"Cuadro 3\n{PROSA}") is None  # con cifras
+    assert titulo_de_pagina("Brasil") is None  # página de una sola línea
+
+
+def test_pdf_toma_el_pais_de_la_pagina_como_seccion_hasta_el_siguiente_titulo():
+    bloques = [
+        (1, f"Argentina\n{PROSA}"), (2, PROSA), (3, f"Brasil\n{PROSA}"), (4, PROSA),
+        (5, "Bibliografía\nBanco Mundial (2002)"), (6, PROSA),
+    ]
+    fragmentos = fragmentar("doc", bloques, "pagina", tamano=14, solapamiento=0, minimo=1)
+    secciones = {f.pagina_inicio: f.seccion for f in fragmentos}
+    assert secciones == {1: "Argentina", 2: "Argentina", 3: "Brasil", 4: "Brasil", 5: None, 6: None}
+    assert fragmentos[2].texto.startswith("Brasil")  # el título también se queda en el texto
+
+
+def test_txt_no_busca_titulos_de_pagina():
+    fragmentos = fragmentar("doc", [(1, f"Brasil\n{PROSA}")], "parrafo", minimo=1)
+    assert fragmentos[0].seccion is None

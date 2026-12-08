@@ -72,7 +72,11 @@ con coberturas distintas (unas empiezan en 1900 y otras en 1960 o 1980).
 TIPOS
 - "cualitativa": se responde con documentos (causas, consecuencias, explicaciones, hechos).
 - "cuantitativa": se responde solo con cifras de las series.
-- "mixta": necesita documentos y cifras.
+- "mixta": necesita documentos y cifras. Es SIEMPRE mixta una pregunta sobre el efecto de un \
+episodio en un país o una región concretos («¿cómo afectó…?», «¿qué consecuencias tuvo… para…?», \
+«¿qué impacto tuvo… en…?»): los documentos explican el episodio y las series miden su efecto. \
+Incluye las series del catálogo que lo miden (crecimiento del PIB real, desempleo, inflación, \
+deuda pública…) para ese ámbito y ese periodo, empezando un año antes del episodio.
 - "fuera_de_alcance": no puede responderse con estas fuentes. Indica el motivo:
   "actualidad" (hechos de este mes, esta semana, hoy o noticias recientes),
   "fuera_de_periodo" (hechos anteriores a 1900),
