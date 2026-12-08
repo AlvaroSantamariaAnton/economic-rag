@@ -4,15 +4,22 @@ const $ = (id) => document.getElementById(id);
 const formulario = $("formulario");
 const campo = $("pregunta");
 const boton = $("boton");
+const mensajes = $("mensajes");
+const hilo = $("hilo");
+const panel = $("panel");
 
 const RUTAS = {
-  cualitativa: "Respondida con documentos.",
-  cuantitativa: "Respondida con series estadísticas.",
-  mixta: "Respondida con documentos y series estadísticas.",
-  fuera_de_alcance: "Pregunta fuera del alcance de las fuentes.",
+  cualitativa: "Respondida con documentos",
+  cuantitativa: "Respondida con series estadísticas",
+  mixta: "Respondida con documentos y series",
+  fuera_de_alcance: "Fuera del alcance de las fuentes",
 };
 const ETAPAS = { interpretar: "Interpretar", evidencias: "Buscar evidencias", redactar: "Redactar" };
-const COLORES = ["#1b2a33", "#2f5d50", "#7a8b3c", "#5b6f8f", "#8a6d3b", "#6b4f7a"];
+const COLORES = 6; // --serie-1 … --serie-6 en estilo.css
+const suave = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const respuestas = []; // una entrada por respuesta del hilo; el panel muestra las evidencias de una de ellas
+let pendiente = false;
 
 /* Mismo redondeo que el servidor (toFixed, como el formato de Python), para que las tablas
    muestren exactamente las cifras que recibió el LLM. Miles con espacio y coma decimal. */
@@ -28,73 +35,108 @@ function escapar(texto) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-/* Markdown sencillo (párrafos, listas y negrita) y citas convertidas en sellos. */
+function elemento(etiqueta, clase, html = "") {
+  const e = document.createElement(etiqueta);
+  if (clase) e.className = clase;
+  e.innerHTML = html;
+  return e;
+}
+
+/* Markdown sencillo (títulos, párrafos, listas y negrita) y citas convertidas en sellos. */
 function renderizarRespuesta(texto, idsValidos) {
   const bloques = escapar(texto).trim().split(/\n\s*\n/);
   const html = bloques.map((bloque) => {
     const lineas = bloque.split("\n");
+    if (lineas.length === 1 && /^#{1,4}\s+/.test(lineas[0])) {
+      return `<h3>${lineas[0].replace(/^#{1,4}\s+/, "")}</h3>`;
+    }
     if (lineas.every((l) => /^\s*[-*]\s+/.test(l))) {
       return "<ul>" + lineas.map((l) => `<li>${l.replace(/^\s*[-*]\s+/, "")}</li>`).join("") + "</ul>";
+    }
+    if (lineas.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
+      return "<ol>" + lineas.map((l) => `<li>${l.replace(/^\s*\d+[.)]\s+/, "")}</li>`).join("") + "</ol>";
     }
     return `<p>${lineas.join("<br>")}</p>`;
   }).join("");
   return html
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\[([DN]\d+)\]/g, (_, id) => {
-      const clase = "sello" + (id.startsWith("N") ? " cifra" : "") + (idsValidos.has(id) ? "" : " inexistente");
-      return `<a class="${clase}" href="#ev-${id}" data-id="${id}" aria-label="Evidencia ${id}">${id}</a>`;
+      const clase = "cita" + (id.startsWith("N") ? " cifra" : "") + (idsValidos.has(id) ? "" : " inexistente");
+      return `<button type="button" class="${clase}" data-id="${id}" aria-label="Ver evidencia ${id}">${id}</button>`;
     });
 }
 
-function nota(texto, aviso = false) {
-  const p = document.createElement("p");
-  p.className = "nota" + (aviso ? " aviso" : "");
-  p.innerHTML = texto;
-  return p;
-}
+/* ------------------------------------------------------------ evidencias (panel lateral) */
 
-/* ------------------------------------------------------------ evidencias */
-
-function tarjetaDocumento(d) {
-  const li = document.createElement("li");
-  li.className = "evidencia";
-  li.id = `ev-${d.id}`;
-  const extracto = d.texto.length > 320 ? d.texto.slice(0, 320).replace(/\s+\S*$/, "") + "…" : d.texto;
+function tarjetaDocumento(d, n) {
+  const li = elemento("li", "evidencia");
+  li.id = `ev-${n}-${d.id}`;
+  const largo = d.texto.length > 360;
+  const extracto = largo ? d.texto.slice(0, 360).replace(/\s+\S*$/, "") + "…" : d.texto;
   const titulo = d.url ? `<a href="${escapar(d.url)}" target="_blank" rel="noopener">${escapar(d.titulo)}</a>` : escapar(d.titulo);
   li.innerHTML = `
-    <div class="evidencia-cabecera"><span class="sello">${d.id}</span>
+    <div class="evidencia-cabecera"><span class="etiqueta">${d.id}</span>
       <p class="evidencia-titulo">${titulo}</p></div>
-    <p class="evidencia-meta">${escapar(d.autor)}${d.ubicacion ? ", " + escapar(d.ubicacion) : ""}.
-      Relevancia según el reranker: ${numero(d.puntuacion, 2)}</p>
-    <p class="evidencia-texto">${escapar(extracto)}</p>
-    ${d.texto.length > 320 ? `<details><summary>Leer el fragmento completo</summary><p>${escapar(d.texto)}</p></details>` : ""}`;
+    <p class="evidencia-meta">${escapar(d.autor)}${d.ubicacion ? ", " + escapar(d.ubicacion) : ""}</p>
+    <blockquote class="evidencia-texto">${escapar(extracto)}</blockquote>
+    ${largo ? `<details><summary>Leer el fragmento completo</summary><p>${escapar(d.texto)}</p></details>` : ""}
+    <p class="evidencia-relevancia">Relevancia según el reranker: ${numero(d.puntuacion, 2)}</p>`;
   return li;
 }
 
-function tarjetaCifra(c) {
-  const li = document.createElement("li");
-  li.className = "evidencia";
-  li.id = `ev-${c.id}`;
+function tarjetaCifra(c, n) {
+  const li = elemento("li", "evidencia");
+  li.id = `ev-${n}-${c.id}`;
   const unidad = c.unidad + (c.precios ? `, precios ${c.precios}` : "") + (c.anio_base ? `, año base ${c.anio_base}` : "");
-  const filas = c.datos.length <= 12
-    ? c.datos.map(([a, v]) => `<tr><th>${a}</th><td>${numero(v)}</td></tr>`).join("")
-    : [c.datos[0], c.datos[c.datos.length - 1]].map(([a, v]) => `<tr><th>${a}</th><td>${numero(v)}</td></tr>`).join("");
+  const filas = (c.datos.length <= 12 ? c.datos : [c.datos[0], c.datos[c.datos.length - 1]])
+    .map(([a, v]) => `<tr><th>${a}</th><td>${numero(v)}</td></tr>`).join("");
   const composicion = c.composicion.length ? ` Agregado de ${c.composicion.length} países.` : "";
   li.innerHTML = `
-    <div class="evidencia-cabecera"><span class="sello cifra">${c.id}</span>
+    <div class="evidencia-cabecera"><span class="etiqueta cifra">${c.id}</span>
       <p class="evidencia-titulo">${escapar(c.indicador)}: ${escapar(c.ambito)}</p></div>
     <p class="evidencia-meta"><a href="${escapar(c.url)}" target="_blank" rel="noopener">${escapar(c.fuente)}</a>.
       ${escapar(unidad)}.${composicion}</p>
     <table class="tabla-datos"><tbody>${filas}</tbody></table>
-    ${c.datos.length > 12 ? `<p class="calculo">${c.datos.length} valores anuales; el gráfico muestra la serie completa.</p>` : ""}
+    ${c.datos.length > 12 ? `<p class="calculo">${c.datos.length} valores anuales; el gráfico de la respuesta muestra la serie completa.</p>` : ""}
     ${c.faltan.length ? `<p class="calculo">Años sin dato: ${c.faltan.length}.</p>` : ""}
     ${c.calculo ? `<p class="calculo"><strong>Cálculo:</strong> ${escapar(c.calculo)}</p>` : ""}`;
   return li;
 }
 
+function abrirPanel(n, id = null) {
+  const r = respuestas[n];
+  const lista = $("evidencias");
+  lista.innerHTML = "";
+  r.evidencias.documentos.forEach((d) => lista.append(tarjetaDocumento(d, n)));
+  r.evidencias.cifras.forEach((c) => lista.append(tarjetaCifra(c, n)));
+  if (!lista.children.length) {
+    lista.append(elemento("li", "panel-vacio", "Esta respuesta no ha usado ninguna evidencia."));
+  }
+  $("panel-pregunta").textContent = r.pregunta;
+  panel.hidden = false;
+  document.body.classList.add("con-panel");
+  document.querySelectorAll(".mensaje.activo").forEach((m) => m.classList.remove("activo"));
+  document.querySelector(`.mensaje[data-n="${n}"]`)?.classList.add("activo");
+  panel.dataset.n = n;
+
+  const destino = id && $(`ev-${n}-${id}`);
+  if (destino) {
+    destino.classList.add("senalada");
+    destino.scrollIntoView({ behavior: suave() ? "smooth" : "auto", block: "start" });
+  } else {
+    lista.scrollTop = 0;
+  }
+}
+
+function cerrarPanel() {
+  panel.hidden = true;
+  document.body.classList.remove("con-panel");
+  document.querySelectorAll(".mensaje.activo").forEach((m) => m.classList.remove("activo"));
+}
+
 /* ------------------------------------------------------------ gráfico (SVG dibujado por código) */
 
-function dibujarGrafico(cifras) {
+function grafico(cifras) {
   // Solo series con al menos 3 años; se dibuja el grupo más numeroso con la misma unidad,
   // para no mezclar en un mismo eje magnitudes distintas.
   const grupos = new Map();
@@ -102,115 +144,204 @@ function dibujarGrafico(cifras) {
     const clave = c.unidad + "|" + c.precios + "|" + c.anio_base;
     grupos.set(clave, [...(grupos.get(clave) || []), c]);
   }
-  if (!grupos.size) return false;
-  const series = [...grupos.values()].sort((a, b) => b.length - a.length)[0].slice(0, COLORES.length);
+  if (!grupos.size) return null;
+  const series = [...grupos.values()].sort((a, b) => b.length - a.length)[0].slice(0, COLORES);
 
-  const an = 640, al = 300, m = { izq: 64, der: 16, sup: 14, inf: 34 };
+  const an = window.innerWidth < 600 ? 380 : 640, al = window.innerWidth < 600 ? 220 : 230, m = { izq: 60, der: 12, sup: 12, inf: 30 };
   const puntos = series.flatMap((s) => s.datos);
   const anios = puntos.map((p) => p[0]), valores = puntos.map((p) => p[1]);
   const [a0, a1] = [Math.min(...anios), Math.max(...anios)];
   // Eje vertical: desde 0 si los valores son positivos y muy dispersos; si no, ajustado a los datos.
   let v0 = Math.min(...valores), v1 = Math.max(...valores);
-  if (v0 > 0) v0 = v0 / v1 <= 0.4 ? 0 : v0 * 0.95;
+  if (v0 > 0 && v0 / v1 <= 0.4) v0 = 0;
   if (v0 === v1) { v0 -= 1; v1 += 1; }
+  // Marcas redondas (1, 2, 2,5 o 5 por potencia de 10) que abarcan los datos.
+  const bruto = (v1 - v0) / 4, potencia = 10 ** Math.floor(Math.log10(bruto));
+  const paso_v = [1, 2, 2.5, 5, 10].map((k) => k * potencia).find((k) => k >= bruto);
+  v0 = Math.floor(v0 / paso_v) * paso_v;
+  v1 = Math.ceil(v1 / paso_v) * paso_v;
   const x = (a) => m.izq + ((a - a0) / Math.max(1, a1 - a0)) * (an - m.izq - m.der);
   const y = (v) => al - m.inf - ((v - v0) / (v1 - v0)) * (al - m.sup - m.inf);
 
-  const marcasY = Array.from({ length: 5 }, (_, i) => v0 + ((v1 - v0) * i) / 4);
+  const marcasY = [];
+  for (let v = v0; v <= v1 + paso_v / 2; v += paso_v) marcasY.push(v);
+  const decimalesY = Math.min(3, (String(+paso_v.toPrecision(3)).split(".")[1] || "").length);
   const paso = Math.max(1, Math.ceil((a1 - a0) / 8));
   const marcasX = [];
   for (let a = a0; a <= a1; a += paso) marcasX.push(a);
 
   let svg = `<svg viewBox="0 0 ${an} ${al}" role="img" aria-label="Gráfico de ${escapar(series[0].indicador)}">`;
-  svg += marcasY.map((v) => `<line x1="${m.izq}" x2="${an - m.der}" y1="${y(v)}" y2="${y(v)}" stroke="#c9d1c8"/>
-    <text x="${m.izq - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#4b5a62">${numero(v, Math.abs(v1 - v0) < 20 ? 1 : 0)}</text>`).join("");
-  if (v0 < 0 && v1 > 0) svg += `<line x1="${m.izq}" x2="${an - m.der}" y1="${y(0)}" y2="${y(0)}" stroke="#1b2a33"/>`;
-  svg += marcasX.map((a) => `<text x="${x(a)}" y="${al - 12}" text-anchor="middle" font-size="11" fill="#4b5a62">${a}</text>`).join("");
+  svg += marcasY.map((v) => `<line class="rejilla" x1="${m.izq}" x2="${an - m.der}" y1="${y(v)}" y2="${y(v)}"/>
+    <text x="${m.izq - 8}" y="${y(v) + 4}" text-anchor="end">${numero(Math.abs(v) < paso_v / 1e6 ? 0 : v, decimalesY)}</text>`).join("");
+  if (v0 < 0 && v1 > 0) svg += `<line class="cero" x1="${m.izq}" x2="${an - m.der}" y1="${y(0)}" y2="${y(0)}"/>`;
+  svg += marcasX.map((a) => `<text x="${x(a)}" y="${al - 10}" text-anchor="middle">${a}</text>`).join("");
   series.forEach((s, i) => {
+    const color = `var(--serie-${i + 1})`;
     const d = s.datos.map(([a, v], j) => `${j ? "L" : "M"}${x(a).toFixed(1)},${y(v).toFixed(1)}`).join("");
-    svg += `<path d="${d}" fill="none" stroke="${COLORES[i]}" stroke-width="2.25" stroke-linejoin="round"/>`;
-    if (s.datos.length <= 15) svg += s.datos.map(([a, v]) => `<circle cx="${x(a)}" cy="${y(v)}" r="2.6" fill="${COLORES[i]}"/>`).join("");
+    svg += `<path d="${d}" style="stroke:${color}" class="linea"/>`;
+    if (s.datos.length <= 15) {
+      svg += s.datos.map(([a, v]) =>
+        `<circle cx="${x(a)}" cy="${y(v)}" r="2.8" style="fill:${color}"><title>${a}: ${numero(v)}</title></circle>`).join("");
+    }
   });
   svg += "</svg>";
 
   const leyenda = series.map((s, i) =>
-    `<span style="--color:${COLORES[i]}">${s.id}: ${escapar(s.ambito)} (${escapar(s.fuente.split(",")[0])})</span>`).join("");
+    `<span style="--color:var(--serie-${i + 1})">${s.id}: ${escapar(s.ambito)} (${escapar(s.fuente.split(",")[0])})</span>`).join("");
   const unidad = series[0].unidad + (series[0].anio_base ? `, año base ${series[0].anio_base}` : "");
-  $("grafico").innerHTML = `${svg}<div class="leyenda">${leyenda}</div>
-    <figcaption>${escapar(series[0].indicador)}. Unidad: ${escapar(unidad)}. Datos de las evidencias citadas.</figcaption>`;
-  return true;
+  return elemento("figure", "grafico", `
+    <figcaption><strong>${escapar(series[0].indicador)}</strong> <span>${escapar(unidad)}</span></figcaption>
+    ${svg}<div class="leyenda">${leyenda}</div>`);
 }
 
-/* ------------------------------------------------------------ resultado */
+/* ------------------------------------------------------------ mensajes del hilo */
 
-function mostrar(r) {
+function mensajeUsuario(texto) {
+  const li = elemento("li", "mensaje usuario");
+  li.append(elemento("p", "burbuja", escapar(texto)));
+  return li;
+}
+
+function mensajeEspera() {
+  const li = elemento("li", "mensaje asistente esperando");
+  li.innerHTML = `
+    <div class="espera" role="status">
+      <span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Interpretando la pregunta, buscando evidencias y redactando</span>
+      <span class="segundos">0 s</span>
+    </div>`;
+  const inicio = performance.now();
+  li._reloj = setInterval(() => {
+    li.querySelector(".segundos").textContent = `${Math.floor((performance.now() - inicio) / 1000)} s`;
+  }, 1000);
+  return li;
+}
+
+function mensajeError(texto, pregunta) {
+  const li = elemento("li", "mensaje asistente");
+  li.innerHTML = `
+    <div class="aviso-error" role="alert">
+      <p><strong>No se ha podido responder.</strong> ${escapar(texto)}</p>
+      <p>Comprueba que el servidor sigue en marcha y vuelve a intentarlo.</p>
+      <button type="button" class="accion">Reintentar</button>
+    </div>`;
+  li.querySelector("button").addEventListener("click", () => { li.remove(); preguntar(pregunta, false); });
+  return li;
+}
+
+function icono(trazo) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${trazo}"/></svg>`;
+}
+
+function mensajeRespuesta(r, n) {
   const docs = r.evidencias.documentos, cifras = r.evidencias.cifras;
   const ids = new Set([...docs.map((d) => d.id), ...cifras.map((c) => c.id)]);
+  const li = elemento("li", "mensaje asistente");
+  li.dataset.n = n;
 
-  $("pregunta-respondida").textContent = r.pregunta;
-  $("ruta").textContent = r.abstencion ? "" : RUTAS[r.interpretacion.tipo] || "";
+  const ruta = r.abstencion ? "Sin evidencia suficiente" : RUTAS[r.interpretacion.tipo] || "Respuesta";
+  li.append(elemento("p", "meta" + (r.abstencion ? " abstencion" : ""),
+    `${escapar(ruta)} en ${numero(r.tiempos_s.total, 1)} s`));
 
-  const respuesta = $("respuesta");
-  respuesta.innerHTML = "";
-  if (r.abstencion) {
-    respuesta.innerHTML = `<p class="sello-abstencion">Sin evidencia suficiente</p><p>${escapar(r.respuesta)}</p>`;
-  } else {
-    respuesta.innerHTML = renderizarRespuesta(r.respuesta, ids);
-  }
+  const cuerpo = elemento("div", "respuesta");
+  cuerpo.innerHTML = r.abstencion ? `<p>${escapar(r.respuesta)}</p>` : renderizarRespuesta(r.respuesta, ids);
+  li.append(cuerpo);
 
-  const notas = $("notas");
-  notas.innerHTML = "";
   const red = r.redaccion;
-  if (red?.premisa_corregida) notas.append(nota(`<strong>Premisa corregida.</strong> ${escapar(red.premisa_corregida)}`));
+  if (red?.premisa_corregida) {
+    li.append(elemento("p", "nota", `<strong>Premisa corregida.</strong> ${escapar(red.premisa_corregida)}`));
+  }
   if (red?.partes_sin_respuesta?.length) {
-    notas.append(nota(`<strong>Sin respuesta por falta de evidencia:</strong> ${red.partes_sin_respuesta.map(escapar).join("; ")}.`));
+    li.append(elemento("p", "nota",
+      `<strong>Sin respuesta por falta de evidencia:</strong> ${red.partes_sin_respuesta.map(escapar).join("; ")}.`));
   }
   if (r.avisos.length) {
-    notas.append(nota(`<strong>Comprobaciones del sistema:</strong> ${r.avisos.map(escapar).join("; ")}.`, true));
+    li.append(elemento("p", "nota aviso", `<strong>Comprobaciones del sistema:</strong> ${r.avisos.map(escapar).join("; ")}.`));
   }
 
-  const lista = $("evidencias");
-  lista.innerHTML = "";
-  docs.forEach((d) => lista.append(tarjetaDocumento(d)));
-  cifras.forEach((c) => lista.append(tarjetaCifra(c)));
-  if (!docs.length && !cifras.length) {
-    lista.innerHTML = `<li class="explicacion">No se ha usado ninguna evidencia: ${
-      r.abstencion ? "el sistema se ha abstenido." : "—"}</li>`;
+  const figura = grafico(cifras);
+  if (figura) li.append(figura);
+
+  if (ids.size) {
+    const fuentes = elemento("div", "fuentes");
+    fuentes.append(elemento("p", "fuentes-titulo", `Fuentes (${ids.size})`));
+    const fila = elemento("div", "fuentes-fila");
+    docs.forEach((d) => fila.append(elemento("button", "fuente",
+      `<span class="etiqueta">${d.id}</span><span class="fuente-nombre">${escapar(d.titulo)}</span>`)));
+    cifras.forEach((c) => fila.append(elemento("button", "fuente",
+      `<span class="etiqueta cifra">${c.id}</span><span class="fuente-nombre">${escapar(c.indicador)}: ${escapar(c.ambito)}</span>`)));
+    [...fila.children].forEach((b, i) => {
+      b.type = "button";
+      b.dataset.id = [...docs, ...cifras][i].id;
+    });
+    fuentes.append(fila);
+    li.append(fuentes);
   }
 
-  $("bloque-cifras").hidden = !dibujarGrafico(cifras);
-
-  const tiempos = r.tiempos_s;
-  const etapas = Object.keys(ETAPAS).filter((k) => tiempos[k] !== undefined);
-  $("etapas").innerHTML = etapas.map((k) =>
-    `<div class="etapa" style="flex:${Math.max(tiempos[k], 0.05)}" title="${ETAPAS[k]}: ${numero(tiempos[k], 1)} s">${
-      tiempos[k] / tiempos.total > 0.12 ? `${ETAPAS[k]} ${numero(tiempos[k], 1)} s` : ""}</div>`).join("");
-  $("coste").textContent = `Total: ${numero(tiempos.total, 1)} s. Coste de la consulta: ${numero(r.coste_usd * 100, 2)} céntimos de dólar.`;
-
-  $("resultado").hidden = false;
+  const t = r.tiempos_s;
+  const etapas = Object.keys(ETAPAS).filter((k) => t[k] !== undefined);
+  const acciones = elemento("div", "acciones");
+  acciones.innerHTML = `
+    ${ids.size ? `<button type="button" class="accion" data-accion="evidencias">
+      ${icono("M4 6h16M4 12h16M4 18h10")}Ver evidencias</button>` : ""}
+    <button type="button" class="accion" data-accion="copiar">
+      ${icono("M9 9h10v10H9zM5 15V5h10")}<span>Copiar</span></button>
+    <details class="detalles">
+      <summary class="accion">${icono("M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0")}Tiempo y coste</summary>
+      <div class="detalles-cuerpo">
+        <div class="etapas">${etapas.map((k) =>
+          `<div class="etapa" style="flex:${Math.max(t[k], 0.05)}" title="${ETAPAS[k]}: ${numero(t[k], 1)} s"></div>`).join("")}</div>
+        <ul class="etapas-leyenda">${etapas.map((k) => `<li>${ETAPAS[k]}: ${numero(t[k], 1)} s</li>`).join("")}</ul>
+        <p>Total ${numero(t.total, 1)} s. Coste de la consulta: ${numero(r.coste_usd * 100, 2)} céntimos de dólar.</p>
+      </div>
+    </details>`;
+  li.append(acciones);
+  return li;
 }
 
-function señalar(id) {
-  document.querySelectorAll(".evidencia.senalada").forEach((e) => e.classList.remove("senalada"));
-  const destino = $(`ev-${id}`);
-  if (!destino) return;
-  destino.classList.add("senalada");
-  const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  destino.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "nearest" });
-}
+/* ------------------------------------------------------------ interacción */
 
-$("respuesta").addEventListener("click", (e) => {
-  const sello = e.target.closest(".sello[data-id]");
-  if (!sello) return;
-  e.preventDefault();
-  señalar(sello.dataset.id);
+mensajes.addEventListener("click", (e) => {
+  const li = e.target.closest(".mensaje[data-n]");
+  if (!li) return;
+  const n = Number(li.dataset.n);
+  const cita = e.target.closest(".cita, .fuente");
+  if (cita) { abrirPanel(n, cita.dataset.id); return; }
+  const accion = e.target.closest("[data-accion]")?.dataset.accion;
+  if (accion === "evidencias") abrirPanel(n);
+  if (accion === "copiar") {
+    const etiqueta = e.target.closest("[data-accion]").querySelector("span");
+    navigator.clipboard?.writeText(respuestas[n].respuesta).then(() => {
+      etiqueta.textContent = "Copiado";
+      setTimeout(() => { etiqueta.textContent = "Copiar"; }, 1600);
+    });
+  }
 });
 
-async function preguntar(texto) {
-  boton.disabled = true;
-  boton.textContent = "Consultando…";
-  $("error").hidden = true;
-  $("cargando").hidden = false;
+$("cerrar-panel").addEventListener("click", cerrarPanel);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) cerrarPanel(); });
+
+function bajarAlFinal() {
+  hilo.scrollTo({ top: hilo.scrollHeight, behavior: suave() ? "smooth" : "auto" });
+}
+
+function ajustarCampo() {
+  campo.style.height = "auto";
+  campo.style.height = Math.min(campo.scrollHeight, 200) + "px";
+  boton.disabled = pendiente || campo.value.trim().length < 3;
+}
+
+async function preguntar(texto, conMensaje = true) {
+  if (pendiente) return;
+  pendiente = true;
+  document.body.classList.add("conversando");
+  $("nueva").hidden = false;
+  if (conMensaje) mensajes.append(mensajeUsuario(texto));
+  const espera = mensajeEspera();
+  mensajes.append(espera);
+  campo.value = "";
+  ajustarCampo();
+  bajarAlFinal();
   try {
     const resp = await fetch("/api/preguntar", {
       method: "POST",
@@ -219,14 +350,19 @@ async function preguntar(texto) {
     });
     const datos = await resp.json();
     if (!resp.ok) throw new Error(datos.detail?.[0]?.msg || datos.detail || `Error ${resp.status}`);
-    mostrar(datos);
+    respuestas.push(datos);
+    espera.replaceWith(mensajeRespuesta(datos, respuestas.length - 1));
   } catch (err) {
-    $("error").textContent = `No se ha podido responder: ${err.message}. Comprueba que el servidor sigue en marcha y vuelve a preguntar.`;
-    $("error").hidden = false;
+    espera.replaceWith(mensajeError(err.message, texto));
   } finally {
-    $("cargando").hidden = true;
-    boton.disabled = false;
-    boton.textContent = "Preguntar";
+    clearInterval(espera._reloj);
+    pendiente = false;
+    ajustarCampo();
+    campo.focus();
+    // Muestra la pregunta y el principio de la respuesta, no el final.
+    const ultimo = mensajes.lastElementChild;
+    const inicio = ultimo.previousElementSibling?.classList.contains("usuario") ? ultimo.previousElementSibling : ultimo;
+    hilo.scrollTo({ top: inicio.offsetTop - 16, behavior: suave() ? "smooth" : "auto" });
   }
 }
 
@@ -236,9 +372,23 @@ formulario.addEventListener("submit", (e) => {
   if (texto.length >= 3) preguntar(texto);
 });
 
+campo.addEventListener("input", ajustarCampo);
 campo.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); formulario.requestSubmit(); }
 });
 
 document.querySelectorAll(".ejemplo").forEach((b) =>
-  b.addEventListener("click", () => { campo.value = b.textContent; preguntar(b.textContent); }));
+  b.addEventListener("click", () => preguntar(b.textContent)));
+
+$("nueva").addEventListener("click", () => {
+  if (pendiente) return;
+  mensajes.innerHTML = "";
+  respuestas.length = 0;
+  cerrarPanel();
+  document.body.classList.remove("conversando");
+  $("nueva").hidden = true;
+  campo.focus();
+});
+
+ajustarCampo();
+campo.focus();

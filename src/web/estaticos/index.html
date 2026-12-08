@@ -7,58 +7,63 @@
   <link rel="stylesheet" href="/estaticos/estilo.css">
 </head>
 <body>
-  <header class="cabecera">
-    <div class="marca">
-      <h1>La memoria económica</h1>
-      <p class="lema">Historia económica desde 1900, respondida solo con documentos y series citados.</p>
-    </div>
+  <div class="app">
+    <header class="barra">
+      <p class="marca">
+        <svg class="marca-icono" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 20h18M5 17V9m4.5 8V5m4.5 12v-6m4.5 6V8" />
+        </svg>
+        La memoria económica
+      </p>
+      <button type="button" id="nueva" class="boton-barra" aria-label="Nueva conversación" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span class="texto-largo">Nueva conversación</span>
+      </button>
+    </header>
 
-    <form id="formulario" class="formulario" autocomplete="off">
-      <label for="pregunta" class="solo-lector">Tu pregunta</label>
-      <textarea id="pregunta" name="pregunta" rows="2" maxlength="500" required
-                placeholder="¿Qué provocó la hiperinflación alemana de 1923?"></textarea>
-      <button type="submit" id="boton">Preguntar</button>
-    </form>
-
-    <div class="ejemplos" aria-label="Preguntas de ejemplo">
-      <button type="button" class="ejemplo">¿Qué provocó la hiperinflación alemana de 1923?</button>
-      <button type="button" class="ejemplo">¿Cómo evolucionó el desempleo en España entre 2008 y 2015?</button>
-      <button type="button" class="ejemplo">¿Cómo afectó la crisis del petróleo de 1973 a la inflación de EE. UU.?</button>
-      <button type="button" class="ejemplo">¿Qué diferencias existen entre las crisis de 1929 y 2008?</button>
-    </div>
-  </header>
-
-  <p id="cargando" class="cargando" role="status" hidden>
-    Interpretando la pregunta, buscando evidencias y redactando. Suele tardar entre 5 y 10 segundos.
-  </p>
-  <p id="error" class="error" role="alert" hidden></p>
-
-  <main id="resultado" class="resultado" hidden>
-    <section class="columna-respuesta" aria-labelledby="titulo-respuesta">
-      <h2 id="titulo-respuesta" class="solo-lector">Respuesta</h2>
-      <p id="pregunta-respondida" class="pregunta-respondida"></p>
-      <p id="ruta" class="ruta"></p>
-      <div id="respuesta" class="respuesta"></div>
-      <div id="notas" class="notas"></div>
-
-      <section id="bloque-cifras" class="bloque" hidden aria-labelledby="titulo-cifras">
-        <h2 id="titulo-cifras">Evolución de las cifras</h2>
-        <figure id="grafico" class="grafico"></figure>
+    <main id="hilo" class="hilo">
+      <section id="bienvenida" class="bienvenida" aria-labelledby="titulo-bienvenida">
+        <h1 id="titulo-bienvenida">¿Qué quieres saber de la historia económica?</h1>
+        <p class="bienvenida-texto">
+          Desde 1900 hasta hoy. Cada afirmación de la respuesta remite a un documento o a una serie
+          estadística que puedes abrir y comprobar.
+        </p>
       </section>
 
-      <section class="bloque" aria-labelledby="titulo-etapas">
-        <h2 id="titulo-etapas">Tiempo de cada etapa</h2>
-        <div id="etapas" class="etapas"></div>
-        <p id="coste" class="coste"></p>
-      </section>
-    </section>
+      <ol id="mensajes" class="mensajes" aria-live="polite"></ol>
+    </main>
 
-    <aside class="columna-evidencias" aria-labelledby="titulo-evidencias">
-      <h2 id="titulo-evidencias">Evidencias</h2>
-      <p class="explicacion">Cada cita de la respuesta remite a uno de estos documentos (D) o cifras (N).</p>
-      <ol id="evidencias" class="evidencias"></ol>
-    </aside>
-  </main>
+    <div class="zona-compositor">
+      <form id="formulario" class="compositor" autocomplete="off">
+        <label for="pregunta" class="solo-lector">Tu pregunta</label>
+        <textarea id="pregunta" name="pregunta" rows="1" maxlength="500" required
+                  placeholder="Pregunta sobre cualquier país, crisis o periodo desde 1900"></textarea>
+        <button type="submit" id="boton" class="enviar" aria-label="Enviar pregunta">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
+        </button>
+      </form>
+      <div class="ejemplos" aria-label="Preguntas de ejemplo">
+        <button type="button" class="ejemplo">¿Qué provocó la hiperinflación alemana de 1923?</button>
+        <button type="button" class="ejemplo">¿Cómo evolucionó el desempleo en España entre 2008 y 2015?</button>
+        <button type="button" class="ejemplo">¿Cómo afectó la crisis del petróleo de 1973 a la inflación de EE. UU.?</button>
+        <button type="button" class="ejemplo">¿Qué diferencias existen entre las crisis de 1929 y 2008?</button>
+      </div>
+      <p class="pie">Cada pregunta se responde por separado: el sistema no recuerda las anteriores.</p>
+    </div>
+  </div>
+
+  <aside id="panel" class="panel" aria-labelledby="titulo-panel" hidden>
+    <header class="panel-cabecera">
+      <div>
+        <h2 id="titulo-panel">Evidencias</h2>
+        <p id="panel-pregunta" class="panel-pregunta"></p>
+      </div>
+      <button type="button" id="cerrar-panel" class="boton-icono" aria-label="Cerrar evidencias">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </header>
+    <ol id="evidencias" class="evidencias"></ol>
+  </aside>
 
   <script src="/estaticos/app.js"></script>
 </body>
