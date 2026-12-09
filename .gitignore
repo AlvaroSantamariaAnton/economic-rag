@@ -235,3 +235,17 @@ data/generado/*
 
 # Registros de consultas (etapa 7)
 data/registros/
+
+# Configuración local del editor y de los asistentes
+.claude/
+
+# Resultados intermedios de evaluación que la documentación no cita
+evaluacion/resultados/interpretacion_*
+evaluacion/resultados/recuperacion_detalle_*
+!evaluacion/resultados/recuperacion_detalle_d6_18docs.csv
+!evaluacion/resultados/recuperacion_detalle_bge-m3_63docs_reranker.csv
+evaluacion/resultados/respuestas_v[1-4].*
+evaluacion/resultados/respuestas_v6_base.*
+evaluacion/resultados/respuestas_v7_88docs.*
+evaluacion/resultados/respuestas_v8_atribucion.*
+evaluacion/resultados/respuestas_v10.*
