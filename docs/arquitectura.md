@@ -1,6 +1,6 @@
 # Arquitectura del sistema
 
-> Documento vivo. Recoge las decisiones de diseño y su justificación. Las decisiones marcadas como **pendientes** se cerrarán y documentarán más adelante.
+> Recoge las decisiones de diseño, su justificación y las mediciones en las que se apoyan. Las secciones 3.1 a 3.7 siguen el orden en que se tomaron las decisiones, por lo que el número de documentos y de preguntas cambia de una a otra. El resultado final está en la sección 3.9.
 
 ## 1. Principio de diseño
 
@@ -48,7 +48,7 @@ flowchart TD
     P --> Q{¿Hay evidencias?}
     Q -->|No| X[«No dispongo de evidencia<br/>suficiente para responder»<br/>sin llamar al LLM]
     Q -->|Sí| L[4 Redactar<br/>LLM: pregunta + evidencias]
-    L --> W[5 Verificar<br/>citas y cifras]
+    L --> W[5 Verificar<br/>citas, cifras y países]
     W --> O[6 Mostrar<br/>respuesta, evidencias, cifras, latencia]
     X --> O
     O --> T[7 Registro JSONL]
@@ -64,7 +64,7 @@ flowchart TD
 | Abstención | Código | Sin evidencias suficientes se devuelve el mensaje fijo sin invocar al LLM. Si solo hay evidencia parcial, se indica qué parte queda sin respaldo. |
 | 4. Redactar | LLM | Recibe solo la pregunta y el paquete de evidencias; responde citando cada afirmación. |
 | 5. Verificar | Código | Comprueba que las citas existen, que cada cifra de la respuesta aparece en las evidencias y que cada país nombrado en una frase aparece en las evidencias que cita (sección 3.5). Si el texto está mal escrito (otro alfabeto, sin tildes) o atribuye un país sin respaldo, repite la redacción hasta dos veces; si persiste, la respuesta sale con un aviso. |
-| 6. Mostrar | Código | Respuesta, panel de evidencias (texto, documento, página, URL), tabla de cifras y latencia por etapa. |
+| 6. Mostrar | Código | Respuesta con citas, panel de evidencias (texto, documento, página, URL; cifras con su fuente y unidad), gráfico de las series, latencia por etapa y coste. |
 | 7. Registro | Código | Fichero JSONL por consulta: pregunta, interpretación, evidencias, prompt exacto enviado al LLM, respuesta y tiempos. |
 
 ## 3. Decisiones de diseño
@@ -75,12 +75,12 @@ flowchart TD
 | D2 | Base vectorial | Chroma, FAISS | **Chroma** | Persistente, admite filtros por metadatos y permite trasladar el índice ya calculado a otro equipo. |
 | D3 | Consulta de cifras | SQL generado por el LLM; extracción de parámetros + plantillas SQL | **Plantillas SQL** | Un LLM pequeño genera SQL poco fiable. Las plantillas garantizan resultados reproducibles y auditables. |
 | D4 | Selección de ruta | Reglas por palabras clave; LLM con salida JSON | **LLM + validación por código** | Las preguntas de la demo son desconocidas y las reglas fijas no generalizan. El código valida lo que el LLM extrae. |
-| D5 | Fragmentación | 75 palabras (ejemplo); ~250–400 palabras respetando párrafos | **~250 palabras con 50 de solapamiento, respetando frases** (inicial, configurable en `src/config.py`) | Fragmentos muy cortos pierden las explicaciones causales. El tamaño final se ajustará mediante evaluación. |
+| D5 | Fragmentación | 75 palabras (ejemplo); ~250–400 palabras respetando párrafos | **~250 palabras con 50 de solapamiento, respetando frases** (configurable en `src/config.py`) | Fragmentos muy cortos pierden las explicaciones causales. No se compararon otros tamaños: la recuperación con este ya era buena (secciones 3.1 y 3.2). |
 | D6 | Modelo de embeddings | MiniLM multilingüe, multilingual-e5-large-instruct, bge-m3, Qwen3-Embedding-0.6B | **bge-m3** (fp16, máx. 1024 tokens) | Mejor recuperación en las preguntas dev (Hit@5 1,00; MRR 0,92), latencia baja y uso de VRAM asumible. Ver sección 3.1. |
 | D7 | Mejoras de recuperación | Búsqueda híbrida (léxica + vectorial), reranker, límite de fragmentos por fuente | **Reranker bge-reranker-v2-m3 sobre 30 candidatos + máximo 2 fragmentos por fuente** | Con 63 documentos, Hit@5 pasa de 0,95 a 1,00 y MRR de 0,93 a 0,96. Sobre todo, la puntuación del reranker separa las preguntas fuera del corpus, cosa que la similitud coseno no lograba. Coste: ~0,3 s por búsqueda. Ver sección 3.2. Además, **una búsqueda por subpregunta** cuando la pregunta pide varias cosas que necesitan documentos distintos (sección 3.2.2). La búsqueda híbrida no se aborda: la evaluación no muestra fallos que la justifiquen. |
 | D8 | Agregados geográficos | Calcularlos; usar agregados oficiales de la fuente | **Agregados oficiales** | El agregado oficial documenta los territorios incluidos y el método, como exige el Anexo 2. La respuesta indica qué agregado se ha usado. |
 | D9 | Idioma del corpus | Solo español; español + inglés | **Mixto, priorizando español** cuando exista una fuente equivalente de calidad | Muchas fuentes primarias (FMI, Reserva Federal, discursos) solo existen en inglés. Requiere embeddings multilingües; el efecto en la recuperación se mide con las preguntas de validación. Las respuestas siempre se redactan en español. |
-| D10 | Fuentes en el repositorio | Subir todo; subir solo lo redistribuible | **Solo fuentes con licencia que permita redistribuir** (CC BY, dominio público, reutilización citando la fuente) | Usar un documento localmente con fines docentes no equivale a redistribuirlo en un repositorio público. Las fuentes sin permiso de redistribución, si se usan, se excluyen de git y se documentan en `fuentes.csv` con su URL para reproducir la descarga. Se priorizan las fuentes abiertas. |
+| D10 | Datos en el repositorio | Subir todo; subir solo lo redistribuible; no subir datos | **Ni documentos ni bases de datos** (criterio del profesor) | Usar un documento en local con fines docentes no da derecho a redistribuirlo en un repositorio público. `fuentes.csv` guarda la URL, la licencia y el sha256 de cada fuente, y los scripts las descargan y comprueban que son las mismas. |
 
 ### 3.1 Evaluación de modelos de embeddings (D6)
 
@@ -97,7 +97,7 @@ Observaciones:
 
 - **Muestra pequeña.** La diferencia entre bge-m3 y Qwen3 es de una sola pregunta; ambos superan con claridad a la línea base. Se elige bge-m3 por resultados y por ser casi tres veces más rápido.
 - **Sesgo de idioma de e5.** Con preguntas en español recupera casi solo fragmentos en español (informes del Banco de España) aunque la respuesta esté en un documento en inglés. Se comprobó que no se debe a la media precisión (mismos resultados en fp32). Confirma el riesgo señalado en D9.
-- **El umbral de similitud no basta para abstenerse.** En bge-m3, la peor puntuación top-1 de una pregunta respondible (0,435) es inferior a la mejor de una pregunta de abstención (0,487). La abstención combinará un umbral bajo para los casos evidentes con la validación por código y la comprobación del LLM sobre las evidencias.
+- **El umbral de similitud no basta para abstenerse.** En bge-m3, la peor puntuación top-1 de una pregunta respondible (0,435) es inferior a la mejor de una pregunta de abstención (0,487). Por eso el umbral se aplica a la puntuación del reranker (sección 3.2.1), junto con la validación por código.
 - **Corpus desequilibrado.** Los informes del Banco de España aportan unas 490.000 de ~700.000 palabras, lo que favorece que aparezcan en el top-5.
 
 ### 3.2 Reranker y límite por fuente (D7)
@@ -120,7 +120,7 @@ Observaciones:
 - **Límite por fuente.** Evita que un solo documento ocupe los 5 puestos y resuelve el único fallo (M03).
 - **Recall con reranker.** Baja porque el reranker prioriza lo que responde a la pregunta, no lo que trata el tema: en C17 («¿Qué es la estanflación…?») puntúa 0,999 la definición y 0,035 un ensayo general sobre la Gran Inflación que estaba etiquetado como relevante.
 
-#### 3.2.1 Umbral del reranker (provisional: 0,5)
+#### 3.2.1 Umbral del reranker (0,5)
 
 Evaluado con 7 preguntas *dev* de abstención sin fuentes relevantes (`recuperacion_resumen_bge-m3_63docs_abst7.csv`). Puntuación del mejor fragmento:
 
@@ -132,13 +132,13 @@ Evaluado con 7 preguntas *dev* de abstención sin fuentes relevantes (`recuperac
 | 0,397 | A12 («¿Qué ha dicho este mes el presidente de la Reserva Federal…?») | No |
 | ≥ 0,694 | Todas las preguntas que necesitan documentos (mínimo: M02) | Sí |
 
-Se fija **0,5** en `src/config.py` (`UMBRAL_RERANKER`) como valor **provisional**: separa los dos grupos, pero el margen con A12 es de solo 0,1 y la muestra es pequeña. Se revisará al probar la consulta completa.
+Se fija **0,5** en `src/config.py` (`UMBRAL_RERANKER`) porque separa los dos grupos, aunque el margen con A12 es de solo 0,1 y la muestra es pequeña. Se mantuvo al ampliar el corpus a 115 documentos: la puntuación máxima de una pregunta fuera del corpus siguió en 0,40 (sección 3.7).
 
 Cómo se usa:
 
 - El umbral se aplica **a cada fragmento**: los que no lo superan no llegan al LLM. Una pregunta puede quedarse con 2 o 3 fragmentos en vez de 5.
 - **No decide por sí solo la abstención.** La respuesta se abstiene cuando no queda ningún fragmento y tampoco hay series aplicables; si queda evidencia para una parte, se responde esa parte y se declara la que falta.
-- **Las preguntas de actualidad o fuera del periodo** (A12, A10) deben detectarse en la interpretación (etapa 1): el tema puede estar en el corpus aunque la pregunta no se pueda responder con él.
+- **Las preguntas de actualidad o fuera del periodo** (A12, A10) se detectan en la interpretación (etapa 1): el tema puede estar en el corpus aunque la pregunta no se pueda responder con él.
 
 #### 3.2.2 Búsqueda por subpreguntas
 
@@ -234,27 +234,6 @@ Avisos de la v9: dos redacciones repetidas por caracteres de otro alfabeto o por
 
 La bajada se debe sobre todo a cómo se mide. Las fuentes relevantes de cada pregunta se etiquetaron antes de añadir 52 documentos, y una fuente nueva igual de relevante cuenta como fallo. Por ejemplo, en M10 (Japón y Alemania en los sesenta) se recuperan «Edad de oro del capitalismo» y «Década perdida (Japón)», que no figuran en sus etiquetas. Además, el conjunto de preguntas no es el mismo. Las respuestas (56/56, sin errores de contenido detectados) indican que la recuperación no ha empeorado en la práctica. La puntuación máxima de una pregunta fuera del corpus sigue en 0,40, por debajo del umbral de 0,5.
 
-## 4. Decisiones pendientes
-
-| Decisión | Opciones | Estado |
-|---|---|---|
-| Modelo concreto de OpenAI | Modelos de la gama *mini* disponibles | **gpt-5.4-mini** (`MODELO_LLM` en `src/config.py`), con razonamiento bajo. En la evaluación v9 (56 preguntas *dev*): unos 0,5 céntimos y 6 s de mediana por respuesta completa |
-| Umbral del reranker | Valor entre la peor pregunta respondible y la mejor fuera del corpus | **0,5** (sección 3.2.1). Con la consulta completa y 115 documentos, la abstención es correcta en las 56 preguntas *dev* (sección 3.7) |
-| Enriquecimiento de fragmentos | Sin enriquecer; resumen y entidades por fragmento generados con el LLM | Sugerido por el profesor; se decidirá según la calidad de las respuestas |
-
-## 5. Despliegue y demostración
-
-- La aplicación se ejecuta en el equipo de desarrollo (GPU NVIDIA) y se accede a la interfaz web desde otro equipo mediante una red privada (Tailscale).
-- Arranque de la interfaz: `python -m uvicorn src.web.app:app --port 8000` (en local, http://localhost:8000). Para acceder por Tailscale se añade `--host 0.0.0.0` y se abre `http://<nombre-del-equipo-en-Tailscale>:8000`. El arranque tarda unos 20 s porque carga el modelo de embeddings y el reranker.
-- La página muestra la respuesta con sus citas como sellos ([D1], [N1]) que enlazan con cada evidencia, el registro de evidencias (fragmento, documento, ubicación, enlace; cifras con fuente, unidad y datos), el gráfico de las series dibujado por código, los avisos del sistema, el tiempo de cada etapa y el coste.
-- Cada consulta, desde la web o desde la línea de comandos (`python -m src.consulta "pregunta"`), se registra en `data/registros/consultas_<fecha>.jsonl` (etapa 7).
-- **Plan alternativo**: reinstalación en los equipos del aula (GPU AMD), trasladando el índice vectorial y la base SQLite ya calculados. Los embeddings de la pregunta y el reranker se ejecutarían en CPU (más lento); el LLM no cambia porque se usa por API.
-
-## 6. Alcance
-
-- **Mínimo**: etapas 1 a 7 en versión simple, con corpus real de documentos y series.
-- **Ampliaciones** (si hay tiempo): búsqueda híbrida y verificación más exhaustiva de la respuesta.
-
 ### 3.8 Calidad de las respuestas: puntuación, ensayo y variación entre ejecuciones
 
 **Por qué.** El acierto en abstención (56/56) no dice si una respuesta es buena, y las comprobaciones en código solo detectan errores concretos (citas, cifras, países). Por eso cada respuesta se puntúa a mano con un criterio fijo, frente al comportamiento esperado: **cumple**, **cumple con defecto menor**, **parcial** o **no cumple**, con el motivo. Las notas están en `evaluacion/resultados/puntuacion_*.csv`.
@@ -291,7 +270,7 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 ### 3.9 Evaluación final con el conjunto *test*
 
 **Procedimiento.**
-- El sistema se congeló en un commit antes de lanzar el test, que se pasó **una sola vez** (`python -m src.evaluacion.respuestas --etiqueta test1 --conjunto test`).
+- El sistema se congeló en el commit `025ae2e` antes de lanzar el test. Después solo se añadió la opción `--conjunto` a los scripts de evaluación. El test se pasó **una sola vez** (`python -m src.evaluacion.respuestas --etiqueta test1 --conjunto test`).
 - El conjunto *test* tiene 30 preguntas que el sistema no había visto nunca: 17 escritas al comienzo del proyecto y 13 añadidas al final. Las 13 nuevas las redactó otra IA que no conocía ni el sistema ni sus fuentes, a partir solo del enunciado, y las revisó el autor. Quedan 56 preguntas *dev* y 30 *test* (65 % y 35 %).
 - Las respuestas se puntuaron con el mismo criterio que en la sección 3.8 (`evaluacion/resultados/puntuacion_test1.csv`). El resultado no se usa para cambiar el sistema evaluado.
 
@@ -318,4 +297,27 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 4. **Temas finos poco cubiertos.** En C29 (el Plan Marshall y la escasez de dólares) y M18 (Nigeria en 1986), las respuestas son correctas pero genéricas.
 5. **Menores.** No nombrar en el texto la fuente de una cifra aislada (solo la cita) y una fórmula de chat al final de una respuesta.
 
-**Cambios posteriores.** Si después del test se corrige alguno de estos patrones para la demostración, se documentará aparte, indicando que esos cambios se han comprobado con las preguntas *dev* y el ensayo, no con este test. Medir la versión corregida a ciegas exigiría un conjunto *test* nuevo.
+**Cambios posteriores.** Tras el test solo ha cambiado el diseño de la interfaz web, que no interviene en las respuestas. Si después del test se corrige alguno de estos patrones para la demostración, se documentará aparte, indicando que esos cambios se han comprobado con las preguntas *dev* y el ensayo, no con este test. Medir la versión corregida a ciegas exigiría un conjunto *test* nuevo.
+
+## 4. Decisiones cerradas durante la evaluación
+
+| Decisión | Opciones | Elección |
+|---|---|---|
+| Modelo concreto de OpenAI | Modelos de la gama *mini* disponibles | **gpt-5.4-mini** (`MODELO_LLM` en `src/config.py`), con razonamiento bajo: unos 0,5 céntimos de dólar y 6 s de mediana por respuesta completa |
+| Umbral del reranker | Valor entre la peor pregunta respondible y la mejor fuera del corpus | **0,5** (sección 3.2.1). Con la consulta completa y 115 documentos, la abstención es correcta en las 56 preguntas *dev* (sección 3.7) |
+| Enriquecimiento de fragmentos | Sin enriquecer; resumen y entidades por fragmento generados con el LLM | **Sin enriquecer**. Lo sugirió el profesor, pero no se ha probado: los fallos detectados venían de temas poco cubiertos y de la interpretación, y se dio prioridad a ampliar el corpus |
+
+## 5. Despliegue y demostración
+
+- La aplicación se ejecuta en el equipo de desarrollo (GPU NVIDIA) y se accede a la interfaz web desde otro equipo mediante una red privada (Tailscale).
+- Arranque de la interfaz: `python -m uvicorn src.web.app:app --port 8000` (en local, http://localhost:8000). Para acceder por Tailscale se añade `--host 0.0.0.0` y se abre `http://<nombre-del-equipo-en-Tailscale>:8000`. El arranque tarda unos 20 s porque carga el modelo de embeddings y el reranker.
+- La interfaz es un chat: cada pregunta y su respuesta se añaden a la conversación en pantalla. **Cada pregunta se responde por separado**, sin usar las anteriores, y la página lo indica.
+- Cada cita ([D1], [N1]) es un botón que abre un panel con su evidencia: fragmento, documento, ubicación y enlace, o bien fuente, unidad y datos de la serie. Bajo la respuesta aparecen el gráfico de las series, dibujado por código, los avisos del sistema, las fuentes, el tiempo de cada etapa y el coste.
+- Cada consulta, desde la web o desde la línea de comandos (`python -m src.consulta "pregunta"`), se registra en `data/registros/consultas_<fecha>.jsonl` (etapa 7).
+- **Plan alternativo**: reinstalación en los equipos del aula (GPU AMD), trasladando el índice vectorial y la base SQLite ya calculados. Los embeddings de la pregunta y el reranker se ejecutarían en CPU (más lento); el LLM no cambia porque se usa por API.
+
+## 6. Alcance
+
+- **Hecho**: las etapas 1 a 7 con un corpus real de documentos y series, la comprobación de citas, cifras y países, la interfaz web y la evaluación con un conjunto *test* separado.
+- **No abordado**: la búsqueda híbrida (D7), el enriquecimiento de fragmentos (sección 4) y la memoria entre preguntas de una conversación.
+- **Mejoras siguientes**, según los fallos del test (sección 3.9): buscar en los documentos cuando no existe la serie, calcular la media cuando la pregunta la pide, advertir de las rupturas de las series y nombrar siempre en el texto la fuente de cada cifra.
