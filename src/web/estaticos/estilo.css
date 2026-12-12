@@ -1,28 +1,28 @@
-/* Chat sobre historia económica. Fondo neutro frío, tinta azul-negra, verde de billete como
-   acento de los documentos, azul de estadística para las cifras y carmín solo para abstenciones
+/* Chat sobre historia económica. Fondo neutro frío, tinta azul marino, azul UAX como
+   acento de los documentos, índigo para las cifras y carmín solo para abstenciones
    y avisos. Lo memorable son las citas: cada [D1]/[N1] es un botón que abre su evidencia. */
 :root {
   color-scheme: light dark;
-  --fondo: #f7f9f8;
+  --fondo: #f7f9fc;
   --superficie: #ffffff;
-  --hundido: #eef2f0;
-  --burbuja: #e4ece8;
-  --tinta: #17242b;
-  --tinta-suave: #5b6a71;
-  --linea: #dbe2df;
-  --acento: #1f6b57;
-  --acento-fondo: #dcebe4;
-  --cifra: #2e5c8a;
-  --cifra-fondo: #e0e9f3;
+  --hundido: #edf2f8;
+  --burbuja: #e1ebf6;
+  --tinta: #142b4a;
+  --tinta-suave: #56647a;
+  --linea: #d8e1ec;
+  --acento: #0760ab;
+  --acento-fondo: #dde9f7;
+  --cifra: #4548a3;
+  --cifra-fondo: #e6e6f6;
   --carmin: #a3263a;
   --carmin-fondo: #f6e4e7;
-  --sombra: 0 1px 2px rgb(23 36 43 / 0.06), 0 8px 24px rgb(23 36 43 / 0.06);
+  --sombra: 0 1px 2px rgb(20 43 74 / 0.06), 0 8px 24px rgb(20 43 74 / 0.07);
 
-  --serie-1: #1f6b57;
-  --serie-2: #2e5c8a;
-  --serie-3: #b0702a;
-  --serie-4: #7a4e8c;
-  --serie-5: #5e7f2b;
+  --serie-1: #0760ab;
+  --serie-2: #b0702a;
+  --serie-3: #4548a3;
+  --serie-4: #5f7694;
+  --serie-5: #7a4e8c;
   --serie-6: #a3263a;
 
   --letra: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -32,26 +32,26 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #11181b;
-    --superficie: #182226;
-    --hundido: #1d292d;
-    --burbuja: #22332f;
-    --tinta: #e2e9e6;
-    --tinta-suave: #97a6a3;
-    --linea: #2a3a3d;
-    --acento: #62b89b;
-    --acento-fondo: #1f3a32;
-    --cifra: #84abd8;
-    --cifra-fondo: #1f2f40;
+    --fondo: #0f151d;
+    --superficie: #162030;
+    --hundido: #1b2638;
+    --burbuja: #1e3352;
+    --tinta: #e3e9f2;
+    --tinta-suave: #9aa8bb;
+    --linea: #2a3850;
+    --acento: #6aa9e6;
+    --acento-fondo: #1a3352;
+    --cifra: #a7a9ee;
+    --cifra-fondo: #2a2b55;
     --carmin: #e2808d;
     --carmin-fondo: #3a2228;
     --sombra: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
 
-    --serie-1: #62b89b;
-    --serie-2: #84abd8;
-    --serie-3: #dba05e;
-    --serie-4: #b993cc;
-    --serie-5: #a3c46a;
+    --serie-1: #6aa9e6;
+    --serie-2: #dba05e;
+    --serie-3: #a7a9ee;
+    --serie-4: #9aa8bb;
+    --serie-5: #b993cc;
     --serie-6: #e2808d;
   }
 }
