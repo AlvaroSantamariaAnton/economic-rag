@@ -29,7 +29,7 @@ MOTIVOS_ABSTENCION = {
     "fuera_de_periodo": "la pregunta trata de una época anterior a 1900, fuera del alcance",
     "prediccion": "la pregunta pide una predicción y el sistema solo informa de datos pasados",
     "consejo": "la pregunta pide un consejo personal o financiero, fuera del alcance",
-    "fuera_de_tema": "la pregunta no trata de historia económica",
+    "fuera_de_tema": "la pregunta queda fuera de lo que cubren las fuentes",
     "sin_evidencias": "no se ha encontrado ningún documento relevante ni dato aplicable",
 }
 MAX_PAISES_COMPOSICION = 30

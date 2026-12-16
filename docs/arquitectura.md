@@ -297,7 +297,7 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 4. **Temas finos poco cubiertos.** En C29 (el Plan Marshall y la escasez de dólares) y M18 (Nigeria en 1986), las respuestas son correctas pero genéricas.
 5. **Menores.** No nombrar en el texto la fuente de una cifra aislada (solo la cita) y una fórmula de chat al final de una respuesta.
 
-**Cambios posteriores.** Tras el test solo ha cambiado el diseño de la interfaz web, que no interviene en las respuestas. Si después del test se corrige alguno de estos patrones para la demostración, se documentará aparte, indicando que esos cambios se han comprobado con las preguntas *dev* y el ensayo, no con este test. Medir la versión corregida a ciegas exigiría un conjunto *test* nuevo.
+**Cambios posteriores.** Tras el test solo han cambiado el diseño de la interfaz web y el texto de un motivo de abstención («la pregunta queda fuera de lo que cubren las fuentes»). Ninguno afecta a qué se responde ni a cuándo se abstiene el sistema. Si después del test se corrige alguno de estos patrones para la demostración, se documentará aparte, indicando que esos cambios se han comprobado con las preguntas *dev* y el ensayo, no con este test. Medir la versión corregida a ciegas exigiría un conjunto *test* nuevo.
 
 ## 4. Decisiones cerradas durante la evaluación
 
