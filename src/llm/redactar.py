@@ -7,6 +7,7 @@ responden a la pregunta lo indica, y es el código quien sustituye la respuesta 
 el mensaje fijo de abstención.
 """
 
+import re
 from dataclasses import dataclass
 
 from src.llm.cliente import RespuestaLLM, llamar_json
@@ -95,9 +96,30 @@ def mensaje(pregunta: str, evidencias: str) -> str:
     return f"PREGUNTA:\n{pregunta}\n\nEVIDENCIAS:\n{evidencias}"
 
 
-def redactar(pregunta: str, evidencias: str, esfuerzo: str = "low") -> Redaccion:
+# Líneas finales con campos del JSON que el modelo a veces copia dentro de la respuesta
+# («partes_sin_respuesta: []»).
+_CAMPOS_AL_FINAL = re.compile(
+    r"(?:\n[ \t*`\"'{},-]*(?:partes_sin_respuesta|premisa_corregida|sin_evidencia_suficiente)[`\"'*]*\s*:"
+    r"[^\n]*)+[\s}]*$")
+
+
+# Ofrecimiento de chat al final («Si quieres, puedo resumirlo en una tabla»): la aplicación
+# responde cada pregunta por separado y no puede cumplirlo.
+_OFRECIMIENTO_FINAL = re.compile(
+    r"(?:^|\s+)Si (?:quieres|lo deseas|lo prefieres|te interesa|necesitas)\b[^\n]*\bpued[oe]\b[^\n]*$")
+
+
+def limpiar(texto: str) -> str:
+    """Quita del final de la respuesta los restos que no son contenido."""
+    return _OFRECIMIENTO_FINAL.sub("", _CAMPOS_AL_FINAL.sub("", texto).rstrip()).rstrip()
+
+
+def redactar(pregunta: str, evidencias: str, esfuerzo: str = "low", correccion: str = "") -> Redaccion:
+    """«correccion»: qué hay que evitar, si se repite una redacción con algún problema."""
     entrada = mensaje(pregunta, evidencias)
+    if correccion:
+        entrada += f"\n\nCORRECCIÓN: ya se redactó una respuesta con un problema. {correccion}"
     r = llamar_json(INSTRUCCIONES, entrada, "respuesta", ESQUEMA, esfuerzo=esfuerzo)
     d = r.contenido
-    return Redaccion(d["respuesta"], d["partes_sin_respuesta"], d["premisa_corregida"],
+    return Redaccion(limpiar(d["respuesta"]), d["partes_sin_respuesta"], d["premisa_corregida"],
                      d["sin_evidencia_suficiente"], entrada, r)

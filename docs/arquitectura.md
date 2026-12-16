@@ -59,7 +59,7 @@ flowchart TD
 | 1. Interpretar | LLM | Devuelve un JSON con el tipo de pregunta (cualitativa, cuantitativa, mixta o fuera de alcance), indicadores, ámbitos, periodo y subpreguntas textuales. |
 | Validación | Código | Comprueba que indicadores, ámbitos y años existen en el catálogo. Lo que no existe se marca como no disponible. |
 | 2a. Ruta documental | Código | Búsqueda por similitud en Chroma (30 candidatos), reordenación con un reranker y como mucho 2 fragmentos por fuente (D7). Los fragmentos con puntuación del reranker por debajo de un umbral se descartan. |
-| 2b. Ruta numérica | Código | Consultas mediante plantillas SQL predefinidas y cálculos deterministas en Python (variaciones, acumulados, comparaciones). |
+| 2b. Ruta numérica | Código | Consultas mediante plantillas SQL predefinidas y cálculos deterministas en Python (variaciones, acumulados, comparaciones). Si una pregunta de cifras no encuentra ninguna serie, se busca en los documentos (2a). |
 | 3. Evidencias | Código | Evidencias numeradas: `[D1]…` para documentos y `[N1]…` para cifras, cada una con su procedencia completa. |
 | Abstención | Código | Sin evidencias suficientes se devuelve el mensaje fijo sin invocar al LLM. Si solo hay evidencia parcial, se indica qué parte queda sin respaldo. |
 | 4. Redactar | LLM | Recibe solo la pregunta y el paquete de evidencias; responde citando cada afirmación. |
@@ -177,10 +177,11 @@ El corpus se ha ampliado por tandas. Cada tanda responde a huecos detectados con
 | 4 | 94 | Edad de Oro del capitalismo; transición postsoviética y terapia de choque (BERD 1999, Econlib) |
 | 5 | 115 | Años noventa (crisis asiática, rusa y del SME, Japón, puntocom), España (Pactos de la Moncloa, adhesión a la CEE, 1993), Argentina 2001, México 1994, inflación 2021-2023, crisis de 1979, economía soviética, ajuste estructural |
 | 6 | 122 | Crisis energética de 2021-2023 (incluido el Informe Anual 2022 del BCE, en español) y giro neoliberal de 1980-2000 (neoliberalismo, thatcherismo, Reaganomics), dos huecos detectados en el ensayo de la sección 3.8 |
+| 7 (posterior al test) | 136 | Cuba y el embargo, hiperinflación de Venezuela, autarquía española, reunificación alemana, financiación y economía de la Segunda Guerra Mundial, Gran Salto Adelante, guerra comercial entre EE. UU. y China, crisis de 1991 y liberalización en la India |
 
-Estado actual: **122 documentos, 9.671 fragmentos y unos 2,2 millones de palabras**. El objetivo orientativo de unos 200 documentos se sustituyó por este criterio: añadir fuentes donde la evaluación muestra un hueco.
+Estado actual: **136 documentos, 10.087 fragmentos y unos 2,27 millones de palabras** (el test de la sección 3.9 se hizo con 122 documentos). El objetivo orientativo de unos 200 documentos se sustituyó por este criterio: añadir fuentes donde la evaluación muestra un hueco.
 
-- **Peso de Wikipedia.** 57 de los 122 documentos son de Wikipedia, pero solo el 14 % de las palabras, porque los informes son mucho más largos. En la evaluación v9, el 58 % de los fragmentos que llegan al LLM son de Wikipedia: es la fuente más directa para preguntas generales. Las tandas 3 a 5 priorizaron fuentes institucionales siempre que se podían descargar. El FMI y el repositorio del Banco de España rechazan las descargas automáticas.
+- **Peso de Wikipedia.** 67 de los 136 documentos son de Wikipedia, pero solo el 16 % de las palabras, porque los informes son mucho más largos. En la evaluación v9, el 58 % de los fragmentos que llegan al LLM son de Wikipedia: es la fuente más directa para preguntas generales. Las tandas 3 a 5 priorizaron fuentes institucionales siempre que se podían descargar. El FMI y el repositorio del Banco de España rechazan las descargas automáticas.
 - **Huecos conocidos.** La historia económica de África (solo el ajuste estructural), la URSS antes de 1985 en detalle y la mayoría de países pequeños fuera de los informes multipaís. Para esos países el sistema responde solo con series y lo declara.
 
 ### 3.5 Atribución de datos entre países
@@ -301,6 +302,13 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 - **Interfaz web:** diseño y barra de conversaciones. No interviene en las respuestas.
 - **Textos de abstención:** el motivo «fuera de tema» dice ahora que la pregunta queda fuera de lo que cubren las fuentes. Cuando hay evidencias, pero ninguna responde a la pregunta, el mensaje lo dice, en lugar de afirmar que no se ha encontrado nada. No cambia cuándo se abstiene el sistema.
 - **PIB por habitante cuando no hay PIB total** (`ALTERNATIVAS` en `src/llm/interpretar.py`). El PIB total empieza en 1960 y no existe para la URSS, así que «¿cuál era el PIB de España en 1935?» acababa en abstención aunque Maddison tiene el PIB por habitante de 162 países antes de 1960. Ahora, si el PIB pedido no tiene datos para ese ámbito y esos años, el código añade el PIB por habitante real con una nota que obliga a aclarar que no es lo mismo, y el dato pedido se sigue declarando como no disponible. Se detectó usando la aplicación, no en el test. Comprobado con seis preguntas: cuatro sin PIB total, que ahora se responden (URSS en 1986 y 1991, España en 1935, Italia entre 1950 y 1959), una con PIB total, que no cambia, y una sin ningún dato (Andorra en 1903), que se sigue absteniendo. Además, cinco preguntas *dev* que tratan del PIB en épocas con datos incompletos se repitieron como control (`respuestas_v11_pib`): las cinco responden, sin avisos y sin errores en las cifras.
+- **Búsqueda en los documentos cuando falta la serie** (primer patrón de fallo). Una pregunta de cifras que no encuentra ninguna serie busca ahora en los documentos, con el mismo umbral de 0,5, en lugar de abstenerse. Solo actúa donde antes había abstención. Comprobado con diez preguntas que no son del test (`respuestas_cifras_sin_serie`): las cuatro trampas (Corea del Norte, Andorra, Mongolia) se siguen absteniendo, porque su mejor fragmento puntúa entre 0,01 y 0,12; dos dan el dato citado (paro de EE. UU. en 1933, tipos de interés en 1981); tres declaran que el dato exacto no consta; y una tenía serie.
+- **Redacción.** Al repetir una redacción, el mensaje indica qué hay que corregir; si ningún intento sale limpio, se usa el que tiene menos problemas y no el último; y se quitan del final los campos del JSON y los ofrecimientos de chat que el modelo a veces añade.
+- **Tanda 7 de fuentes** (sección 3.4), comprobada con diez preguntas (`respuestas_tanda7`).
+
+**Evaluación *dev* con el corpus y el código nuevos** (`respuestas_v11`, 56 preguntas, hecha antes de los cambios de redacción): abstención correcta en 56/56, mediana de 6,5 s, 0,31 $. Puntuación: 49 cumplen, 5 con defecto menor, 2 parciales y ninguna no cumple (45, 7, 4 y 0 en la v9). No sustituye a la cifra del test: son preguntas con las que se ha ajustado el sistema.
+
+**Límites que siguen abiertos.** No advierte de las rupturas de las series. El reranker puntúa más bajo un fragmento en inglés cuando la pregunta está en español: en una de nueve pruebas lo dejó fuera («¿Cómo se financió la participación de Estados Unidos en la Segunda Guerra Mundial?», 0,38 en español y entre 0,6 y 0,9 en inglés). Buscar también en inglés lo resolvería, pero exige cambiar la interpretación y no se ha hecho.
 
 ## 4. Decisiones cerradas durante la evaluación
 
@@ -324,4 +332,4 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 
 - **Hecho**: las etapas 1 a 7 con un corpus real de documentos y series, la comprobación de citas, cifras y países, la interfaz web y la evaluación con un conjunto *test* separado.
 - **No abordado**: la búsqueda híbrida (D7), el enriquecimiento de fragmentos (sección 4) y la memoria entre preguntas de una conversación.
-- **Mejoras siguientes**, según los fallos del test (sección 3.9): buscar en los documentos cuando no existe la serie, calcular la media cuando la pregunta la pide, advertir de las rupturas de las series y nombrar siempre en el texto la fuente de cada cifra.
+- **Mejoras siguientes**, según los fallos del test (sección 3.9): calcular la media cuando la pregunta la pide, advertir de las rupturas de las series y nombrar siempre en el texto la fuente de cada cifra.

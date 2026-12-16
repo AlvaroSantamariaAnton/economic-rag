@@ -241,7 +241,7 @@ function mensajeRespuesta(r, n) {
   const li = elemento("li", "mensaje asistente");
   li.dataset.n = n;
 
-  const ruta = r.abstencion ? "Sin evidencia suficiente" : RUTAS[r.interpretacion.tipo] || "Respuesta";
+  const ruta = r.abstencion ? "Sin evidencia suficiente" : RUTAS[docs.length && !cifras.length ? "cualitativa" : r.interpretacion.tipo] || "Respuesta";
   li.append(elemento("p", "meta" + (r.abstencion ? " abstencion" : ""),
     `${escapar(ruta)} en ${numero(r.tiempos_s.total, 1)} s`));
 

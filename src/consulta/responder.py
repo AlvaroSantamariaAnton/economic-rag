@@ -161,6 +161,22 @@ def motivo_para_repetir(pregunta: str, redaccion: Redaccion, evidencias: str) ->
     return problema_de_escritura(texto) or         "; ".join(comprobar_atribucion(texto, evidencias, paises_exentos(pregunta, redaccion)))
 
 
+def indicacion(redaccion: Redaccion, motivo: str) -> str:
+    """Qué debe evitar el modelo al repetir la redacción. No se copia el texto extraño, para no repetirlo."""
+    if problema_de_escritura(redaccion.respuesta):
+        return ("Contenía palabras de otro idioma o de otro alfabeto, o le faltaban las tildes. Escribe cada "
+                "palabra en español, solo con el alfabeto latino y con sus tildes.")
+    return (f"Nombraba un país que no aparece en las evidencias que citaba ({motivo}). Cita la evidencia que "
+            "trata de ese país o no lo nombres en esa frase.")
+
+
+def gravedad(pregunta: str, redaccion: Redaccion, evidencias: str) -> int:
+    """0: sin problemas; 1: dudas de atribución; 2: texto mal escrito. Sirve para elegir el mejor intento."""
+    if problema_de_escritura(redaccion.respuesta):
+        return 2
+    return 1 if motivo_para_repetir(pregunta, redaccion, evidencias) else 0
+
+
 def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> Respuesta:
     tiempos = {}
     t = time.perf_counter()
@@ -191,7 +207,11 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
             break
         descartadas.append(redaccion)
         motivos.append(motivo)
-        redaccion = redactar(pregunta, evidencias, esfuerzo=esfuerzo)
+        redaccion = redactar(pregunta, evidencias, esfuerzo=esfuerzo, correccion=indicacion(redaccion, motivo))
+    # Si ningún intento ha salido limpio, se usa el menos malo (el último, en caso de empate).
+    intentos = [*descartadas, redaccion]
+    redaccion = min(reversed(intentos), key=lambda r: gravedad(pregunta, r, evidencias))
+    descartadas = [r for r in intentos if r is not redaccion]
     tiempos["redactar"] = time.perf_counter() - t
     if redaccion.sin_evidencia_suficiente or not redaccion.respuesta.strip():
         return abstenerse("evidencias_no_responden", redaccion)

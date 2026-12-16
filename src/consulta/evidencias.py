@@ -6,6 +6,7 @@ Todo es código determinista; el LLM no interviene aquí.
   necesitan documentos distintos, se hace una búsqueda por parte y se combinan.
 - Ruta numérica: cada consulta de la interpretación se ejecuta con las plantillas
   SQL de src/series/consultas.py (D3), una serie por fuente y ámbito.
+  Si una pregunta de cifras no encuentra ninguna, se busca en los documentos.
 - Las evidencias se numeran [D1], [D2]… (documentos) y [N1], [N2]… (cifras), cada
   una con su procedencia completa, para que la respuesta pueda citarlas.
 - Abstención (decidida por código): si la pregunta está fuera de alcance, o si no
@@ -294,6 +295,15 @@ def montar_paquete(interp: Interpretacion, buscador: Buscador | None, series_db:
     if interp.usa_series:
         p.cifras, faltan = evidencias_cifras(interp, series_db)
         p.no_disponibles.extend(faltan)
+    # Pregunta de cifras sin ninguna serie: el dato puede estar en los documentos (p. ej. la
+    # hiperinflación argentina de 1989, cuya serie empieza después). Solo se llega aquí
+    # cuando, si no, habría abstención.
+    if interp.tipo == "cuantitativa" and not p.cifras and buscador is not None:
+        interp.avisos.append("sin cifras en las series: se busca en los documentos")
+        fuentes = fuentes if fuentes is not None else {f.fuente_id: f for f in cargar_inventario()}
+        p.documentos, p.descartados = evidencias_documentales(buscador, interp, fuentes)
+        p.no_disponibles = [f"{d} (no está en las series estadísticas; usa los documentos si dan ese dato)"
+                            for d in p.no_disponibles]
     if not p.documentos and not p.cifras:
         p.motivo_abstencion = "sin_evidencias"
     return p

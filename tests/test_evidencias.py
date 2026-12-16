@@ -140,3 +140,47 @@ def test_si_hay_pib_total_no_se_ofrece_alternativa(ruta_series):
     finally:
         db.cerrar()
     assert {c.concepto for c in p.cifras} == {"pib_real"} and not p.cifras[0].nota
+
+
+class _BuscadorFalso:
+    """Devuelve siempre el mismo fragmento, con la relevancia indicada."""
+
+    def __init__(self, puntuacion):
+        self.puntuacion, self.consultas = puntuacion, []
+
+    def buscar(self, consulta, k=5):
+        from src.indice.buscar import Resultado
+
+        self.consultas.append(consulta)
+        r = Resultado("f#1", "f", "La inflación llegó al 3.079 % en 1989.", 0.5, {}, self.puntuacion)
+        return [r]
+
+
+def _paquete_sin_series(ruta_series, buscador, concepto, ambito, anio):
+    from src.llm.interpretar import ConsultaSerie, validar
+    from src.series.consultas import ConsultaSeries
+
+    i = _interp("cuantitativa")
+    i.consultas_series = [ConsultaSerie(concepto, "valor", [ambito], anio, anio)]
+    db = ConsultaSeries(ruta_series)
+    try:
+        return montar_paquete(validar(i), buscador, db, fuentes={})
+    finally:
+        db.cerrar()
+
+
+def test_cifra_sin_serie_se_busca_en_los_documentos(ruta_series):
+    p = _paquete_sin_series(ruta_series, _BuscadorFalso(0.9), "inflacion_media", "ARG", 1989)
+    assert not p.abstencion and [d.id for d in p.documentos] == ["D1"]
+    assert "no está en las series" in p.no_disponibles[0]
+
+
+def test_cifra_sin_serie_ni_documento_relevante_se_abstiene(ruta_series):
+    p = _paquete_sin_series(ruta_series, _BuscadorFalso(0.2), "desempleo", "AND", 1950)
+    assert p.motivo_abstencion == "sin_evidencias" and len(p.descartados) == 1
+
+
+def test_con_cifras_no_se_busca_en_los_documentos(ruta_series):
+    buscador = _BuscadorFalso(0.9)
+    p = _paquete_sin_series(ruta_series, buscador, "inflacion_media", "ESP", 1990)
+    assert p.cifras and not p.documentos and buscador.consultas == []

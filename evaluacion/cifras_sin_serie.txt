@@ -1,0 +1,14 @@
+# Preguntas de cifras sin serie estadística (ninguna es del conjunto test)
+# Trampas: deben abstenerse (dev y ensayo)
+¿Cuál fue la tasa de inflación de Corea del Norte en 1995?
+¿Cuál fue la tasa de paro de Andorra en 1950?
+¿Cuál fue el PIB de Andorra en dólares constantes de 2017 durante el año 1903?
+¿Cuál fue la tasa de inflación mensual de Mongolia en abril de 1962?
+# Ensayo: en los documentos puede estar o no
+¿Cuál fue el tipo de interés oficial del Banco Central Europeo en junio de 2008?
+# Nuevas: el dato puede estar en los documentos
+¿Cuál era la tasa de desempleo de Estados Unidos en 1933?
+¿Cuál fue la inflación de Bolivia en 1985?
+¿Cuánto costaba el barril de petróleo en enero de 1974?
+¿Qué tipo de interés alcanzó la Reserva Federal con Volcker en 1981?
+¿Cuánto cayó la producción industrial de Estados Unidos entre 1929 y 1932?

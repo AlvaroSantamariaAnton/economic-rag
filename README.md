@@ -34,7 +34,7 @@ El diseño completo, con las alternativas descartadas y las mediciones, está en
 
 ## Fuentes
 
-- **122 documentos** (9.671 fragmentos): informes y artículos de instituciones como el Banco de España, la Reserva Federal, la CEPAL, el BCE o el BERD, discursos y documentos históricos, y artículos de Wikipedia.
+- **136 documentos** (10.087 fragmentos): informes y artículos de instituciones como el Banco de España, la Reserva Federal, la CEPAL, el BCE o el BERD, discursos y documentos históricos, y artículos de Wikipedia.
 - **16 indicadores** para 224 países y 69 agregados: PIB, inflación, desempleo, deuda pública, comercio y población, del Banco Mundial, el FMI (WEO, octubre de 2026) y Maddison Project Database 2023.
 
 Los datos no están en el repositorio. [data/fuentes.csv](data/fuentes.csv) registra la URL, la fecha de descarga, la licencia y la huella sha256 de cada fuente, y los scripts los descargan y comprueban que son los mismos.
@@ -94,9 +94,8 @@ El sistema se ajustó con 56 preguntas de desarrollo y se midió una sola vez, a
 | Parcial | 5 | 17 % |
 | No cumple | 1 | 3 % |
 
-No se detectó ninguna información inventada. Las limitaciones principales:
+No se detectó ninguna información inventada. Después del test se ampliaron las fuentes (de 122 a 136 documentos) y se corrigieron algunos fallos, así que esta cifra es la del sistema anterior a esos cambios. Las limitaciones principales que siguen abiertas:
 
-- Si una pregunta pide cifras y no existe la serie, no busca la respuesta en los documentos.
 - No advierte de las rupturas de una serie, como la reunificación alemana de 1990.
 - A veces da la serie anual cuando se le pide una media.
 
