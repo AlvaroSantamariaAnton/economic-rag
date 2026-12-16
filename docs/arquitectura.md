@@ -297,7 +297,7 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 4. **Temas finos poco cubiertos.** En C29 (el Plan Marshall y la escasez de dólares) y M18 (Nigeria en 1986), las respuestas son correctas pero genéricas.
 5. **Menores.** No nombrar en el texto la fuente de una cifra aislada (solo la cita) y una fórmula de chat al final de una respuesta.
 
-**Cambios posteriores.** Tras el test solo han cambiado el diseño de la interfaz web y el texto de un motivo de abstención («la pregunta queda fuera de lo que cubren las fuentes»). Ninguno afecta a qué se responde ni a cuándo se abstiene el sistema. Si después del test se corrige alguno de estos patrones para la demostración, se documentará aparte, indicando que esos cambios se han comprobado con las preguntas *dev* y el ensayo, no con este test. Medir la versión corregida a ciegas exigiría un conjunto *test* nuevo.
+**Cambios posteriores.** Tras el test solo han cambiado la interfaz web (diseño y barra de conversaciones) y el texto de un motivo de abstención («la pregunta queda fuera de lo que cubren las fuentes»). Ninguno afecta a qué se responde ni a cuándo se abstiene el sistema. Si después del test se corrige alguno de estos patrones para la demostración, se documentará aparte, indicando que esos cambios se han comprobado con las preguntas *dev* y el ensayo, no con este test. Medir la versión corregida a ciegas exigiría un conjunto *test* nuevo.
 
 ## 4. Decisiones cerradas durante la evaluación
 
@@ -312,6 +312,7 @@ Se dejó sin aplicar una regla para elegir agregados en épocas antiguas: por ej
 - La aplicación se ejecuta en el equipo de desarrollo (GPU NVIDIA) y se accede a la interfaz web desde otro equipo mediante una red privada (Tailscale).
 - Arranque de la interfaz: `python -m uvicorn src.web.app:app --port 8000` (en local, http://localhost:8000). Para acceder por Tailscale se añade `--host 0.0.0.0` y se abre `http://<nombre-del-equipo-en-Tailscale>:8000`. El arranque tarda unos 20 s porque carga el modelo de embeddings y el reranker.
 - La interfaz es un chat: cada pregunta y su respuesta se añaden a la conversación en pantalla. **Cada pregunta se responde por separado**, sin usar las anteriores, y la página lo indica.
+- Una barra lateral guarda las conversaciones para volver a verlas sin repetir la consulta. Están solo en la memoria del servidor y se pierden al cerrarlo; el registro en disco no cambia.
 - Cada cita ([D1], [N1]) es un botón que abre un panel con su evidencia: fragmento, documento, ubicación y enlace, o bien fuente, unidad y datos de la serie. Bajo la respuesta aparecen el gráfico de las series, dibujado por código, los avisos del sistema, las fuentes, el tiempo de cada etapa y el coste.
 - Cada consulta, desde la web o desde la línea de comandos (`python -m src.consulta "pregunta"`), se registra en `data/registros/consultas_<fecha>.jsonl` (etapa 7).
 - **Plan alternativo**: reinstalación en los equipos del aula (GPU AMD), trasladando el índice vectorial y la base SQLite ya calculados. Los embeddings de la pregunta y el reranker se ejecutarían en CPU (más lento); el LLM no cambia porque se usa por API.

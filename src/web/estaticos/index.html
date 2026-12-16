@@ -7,8 +7,22 @@
   <link rel="stylesheet" href="/estaticos/estilo.css">
 </head>
 <body>
+  <nav id="lateral" class="lateral" aria-label="Conversaciones de esta sesión">
+    <button type="button" id="nueva-lateral" class="boton-barra">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      Nueva conversación
+    </button>
+    <ol id="conversaciones" class="conversaciones"></ol>
+    <p id="sin-conversaciones" class="lateral-nota">Aquí aparecerán tus preguntas.</p>
+    <p class="lateral-nota lateral-pie">Se borran al cerrar el servidor.</p>
+  </nav>
+  <div id="velo" class="velo"></div>
+
   <div class="app">
     <header class="barra">
+      <button type="button" id="alternar-lateral" class="boton-icono" aria-label="Mostrar u ocultar las conversaciones" aria-controls="lateral">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14" /></svg>
+      </button>
       <p class="marca">
         <svg class="marca-icono" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 20h18M5 17V9m4.5 8V5m4.5 12v-6m4.5 6V8" />

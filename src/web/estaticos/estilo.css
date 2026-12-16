@@ -62,14 +62,12 @@
 html, body { height: 100%; }
 body {
   margin: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
   background: var(--fondo);
   color: var(--tinta);
   font: 400 1rem/1.5 var(--letra);
   -webkit-font-smoothing: antialiased;
 }
-body.con-panel { grid-template-columns: minmax(0, 1fr) min(26rem, 38vw); }
 
 svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2;
       stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -84,10 +82,10 @@ button { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- estructura */
 
-.app { position: relative; display: flex; flex-direction: column; height: 100dvh; min-width: 0; }
+.app { position: relative; flex: 1; display: flex; flex-direction: column; height: 100dvh; min-width: 0; }
 
 .barra {
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  display: flex; align-items: center; gap: 0.5rem;
   padding: 0.7rem clamp(1rem, 3vw, 1.5rem);
 }
 .marca { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-weight: 600; }
@@ -100,10 +98,47 @@ button { font: inherit; color: inherit; }
   background: var(--superficie);
   font-size: 0.875rem; cursor: pointer;
 }
+#nueva { margin-left: auto; }
+.con-lateral #nueva { display: none; }
+.boton-barra:disabled { opacity: 0.55; cursor: default; }
 .boton-barra:hover, .boton-icono:hover { background: var(--hundido); }
 .boton-icono { padding: 0.4rem; border-color: transparent; background: transparent; }
 
 .hilo { position: relative; flex: 1; overflow-y: auto; display: flex; flex-direction: column; scroll-padding-top: 1rem; }
+
+/* ---------------------------------------------------------------- barra lateral */
+
+.lateral {
+  display: none; flex: none; flex-direction: column;
+  width: 16.5rem; height: 100dvh;
+  padding: 0.75rem;
+  border-right: 1px solid var(--linea);
+  background: var(--hundido);
+}
+.con-lateral .lateral { display: flex; }
+.lateral .boton-barra { justify-content: center; padding: 0.55rem 0.75rem; }
+.lateral .boton-barra:not(:disabled):hover { border-color: var(--acento); background: var(--superficie); }
+.conversaciones { list-style: none; margin: 0.9rem 0 0; padding: 0; overflow-y: auto; }
+.conversacion {
+  display: block; width: 100%;
+  margin-bottom: 2px; padding: 0.5rem 0.65rem;
+  border: 0; border-radius: 0.6rem;
+  background: transparent;
+  font-size: 0.875rem; line-height: 1.35; text-align: left;
+  cursor: pointer;
+}
+.conversacion:focus-visible { outline-offset: -2px; }
+.conversacion span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.conversacion small { display: block; margin-top: 0.1rem; color: var(--tinta-suave); font-size: 0.75rem; }
+.conversacion:not(:disabled):hover { background: var(--burbuja); }
+.conversacion:disabled { cursor: default; }
+.conversacion[aria-current] { background: var(--acento-fondo); font-weight: 600; }
+.conversacion small { font-weight: 400; }
+.lateral-nota { margin: 0.9rem 0.65rem 0; color: var(--tinta-suave); font-size: 0.8rem; }
+.lateral-pie { margin-top: auto; padding-top: 0.75rem; }
+.velo { display: none; }
 
 /* ---------------------------------------------------------------- bienvenida */
 
@@ -353,7 +388,8 @@ body:not(.conversando) .compositor { padding-top: 0.75rem; padding-bottom: 0.75r
 /* ---------------------------------------------------------------- panel de evidencias */
 
 .panel {
-  display: flex; flex-direction: column;
+  display: flex; flex: none; flex-direction: column;
+  width: min(26rem, 38vw);
   height: 100dvh; min-width: 0;
   border-left: 1px solid var(--linea);
   background: var(--superficie);
@@ -407,10 +443,15 @@ body:not(.conversando) .compositor { padding-top: 0.75rem; padding-bottom: 0.75r
 
 /* ---------------------------------------------------------------- pantallas estrechas */
 
+@media (max-width: 1100px) {
+  .lateral { position: fixed; inset: 0 auto 0 0; z-index: 20; width: min(18rem, 85vw); box-shadow: var(--sombra); }
+  .con-lateral .velo { display: block; position: fixed; inset: 0; z-index: 15; background: rgb(10 20 35 / 0.4); }
+}
+
 @media (max-width: 900px) {
-  body.con-panel { grid-template-columns: minmax(0, 1fr); }
   .panel {
     position: fixed; inset: auto 0 0 0;
+    width: auto;
     height: 85dvh;
     border: 0; border-radius: 1.2rem 1.2rem 0 0;
     box-shadow: 0 -8px 40px rgb(0 0 0 / 0.25);

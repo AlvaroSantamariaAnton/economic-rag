@@ -20,6 +20,7 @@ const suave = () => !window.matchMedia("(prefers-reduced-motion: reduce)").match
 
 const respuestas = []; // una entrada por respuesta del hilo; el panel muestra las evidencias de una de ellas
 let pendiente = false;
+let conversacion = null; // identificador que da el servidor al responder la primera pregunta
 
 /* Mismo redondeo que el servidor (toFixed, como el formato de Python), para que las tablas
    muestren exactamente las cifras que recibió el LLM. Miles con espacio y coma decimal. */
@@ -334,6 +335,7 @@ function ajustarCampo() {
 async function preguntar(texto, conMensaje = true) {
   if (pendiente) return;
   pendiente = true;
+  marcarConversaciones();
   document.body.classList.add("conversando");
   $("nueva").hidden = false;
   if (conMensaje) mensajes.append(mensajeUsuario(texto));
@@ -346,11 +348,12 @@ async function preguntar(texto, conMensaje = true) {
     const resp = await fetch("/api/preguntar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pregunta: texto }),
+      body: JSON.stringify({ pregunta: texto, conversacion }),
     });
     const datos = await resp.json();
     if (!resp.ok) throw new Error(datos.detail?.[0]?.msg || datos.detail || `Error ${resp.status}`);
     respuestas.push(datos);
+    conversacion = datos.conversacion;
     espera.replaceWith(mensajeRespuesta(datos, respuestas.length - 1));
   } catch (err) {
     espera.replaceWith(mensajeError(err.message, texto));
@@ -359,6 +362,7 @@ async function preguntar(texto, conMensaje = true) {
     pendiente = false;
     ajustarCampo();
     campo.focus();
+    cargarConversaciones();
     // Muestra la pregunta y el principio de la respuesta, no el final.
     const ultimo = mensajes.lastElementChild;
     const inicio = ultimo.previousElementSibling?.classList.contains("usuario") ? ultimo.previousElementSibling : ultimo;
@@ -380,15 +384,96 @@ campo.addEventListener("keydown", (e) => {
 document.querySelectorAll(".ejemplo").forEach((b) =>
   b.addEventListener("click", () => preguntar(b.textContent)));
 
-$("nueva").addEventListener("click", () => {
-  if (pendiente) return;
+/* ------------------------------------------------------------ conversaciones de la sesión (barra lateral) */
+
+const estrecha = window.matchMedia("(max-width: 1100px)"); // la barra se abre por encima del chat
+
+function mostrarLateral(abierta) {
+  document.body.classList.toggle("con-lateral", abierta);
+  $("alternar-lateral").setAttribute("aria-expanded", abierta);
+}
+
+function vaciarHilo() {
   mensajes.innerHTML = "";
   respuestas.length = 0;
   cerrarPanel();
+}
+
+function nuevaConversacion() {
+  if (pendiente) return;
+  vaciarHilo();
+  conversacion = null;
   document.body.classList.remove("conversando");
   $("nueva").hidden = true;
+  marcarConversaciones();
+  if (estrecha.matches) mostrarLateral(false);
   campo.focus();
-});
+}
 
+/* Señala la conversación abierta y bloquea el cambio mientras llega una respuesta. */
+function marcarConversaciones() {
+  $("nueva-lateral").disabled = pendiente;
+  document.querySelectorAll(".conversacion").forEach((b) => {
+    b.disabled = pendiente;
+    if (b.dataset.id === conversacion) b.setAttribute("aria-current", "true");
+    else b.removeAttribute("aria-current");
+  });
+}
+
+async function cargarConversaciones() {
+  try {
+    const resp = await fetch("/api/conversaciones");
+    if (!resp.ok) return;
+    const lista = await resp.json();
+    $("conversaciones").replaceChildren(...lista.map((c) => {
+      const b = elemento("button", "conversacion", `<span>${escapar(c.titulo)}</span>${
+        c.preguntas > 1 ? `<small>${c.preguntas} preguntas</small>` : ""}`);
+      b.type = "button";
+      b.title = c.titulo;
+      b.dataset.id = c.id;
+      const li = elemento("li");
+      li.append(b);
+      return li;
+    }));
+    $("sin-conversaciones").hidden = lista.length > 0;
+    marcarConversaciones();
+  } catch { /* servidor cerrado: se deja la lista como está */ }
+}
+
+async function abrirConversacion(id) {
+  if (pendiente) return;
+  let guardadas;
+  try {
+    const resp = await fetch(`/api/conversaciones/${encodeURIComponent(id)}`);
+    if (!resp.ok) { cargarConversaciones(); return; } // el servidor se ha reiniciado
+    guardadas = await resp.json();
+  } catch { return; }
+  if (pendiente) return;
+  vaciarHilo();
+  conversacion = id;
+  document.body.classList.add("conversando");
+  $("nueva").hidden = false;
+  guardadas.forEach((r, n) => {
+    respuestas.push(r);
+    mensajes.append(mensajeUsuario(r.pregunta), mensajeRespuesta(r, n));
+  });
+  hilo.scrollTop = 0;
+  marcarConversaciones();
+  if (estrecha.matches) mostrarLateral(false);
+}
+
+$("conversaciones").addEventListener("click", (e) => {
+  const b = e.target.closest(".conversacion");
+  if (b) abrirConversacion(b.dataset.id);
+});
+$("nueva").addEventListener("click", nuevaConversacion);
+$("nueva-lateral").addEventListener("click", nuevaConversacion);
+$("alternar-lateral").addEventListener("click", () =>
+  mostrarLateral(!document.body.classList.contains("con-lateral")));
+$("velo").addEventListener("click", () => mostrarLateral(false));
+
+mostrarLateral(!estrecha.matches);
+estrecha.addEventListener("change", () => mostrarLateral(!estrecha.matches));
+cargarConversaciones();
 ajustarCampo();
 campo.focus();
