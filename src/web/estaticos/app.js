@@ -100,7 +100,8 @@ function tarjetaCifra(c, n) {
     <table class="tabla-datos"><tbody>${filas}</tbody></table>
     ${c.datos.length > 12 ? `<p class="calculo">${c.datos.length} valores anuales; el gráfico de la respuesta muestra la serie completa.</p>` : ""}
     ${c.faltan.length ? `<p class="calculo">Años sin dato: ${c.faltan.length}.</p>` : ""}
-    ${c.calculo ? `<p class="calculo"><strong>Cálculo:</strong> ${escapar(c.calculo)}</p>` : ""}`;
+    ${c.calculo ? `<p class="calculo"><strong>Cálculo:</strong> ${escapar(c.calculo)}</p>` : ""}
+    ${c.nota ? `<p class="calculo"><strong>Dato alternativo:</strong> no existe el que se pedía para estos años.</p>` : ""}`;
   return li;
 }
 

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from src.config import MAX_DOCUMENTOS, TOP_K, UMBRAL_RERANKER
 from src.indice.buscar import Buscador, Resultado, combinar
 from src.inventario import Fuente, cargar_inventario
-from src.llm.interpretar import ULTIMO_ANIO, ANIO_INICIO_ALCANCE, ConsultaSerie, Interpretacion
+from src.llm.interpretar import ALTERNATIVAS, ANIO_INICIO_ALCANCE, ULTIMO_ANIO, ConsultaSerie, Interpretacion
 from src.series.nombres_ambitos import nombre_ambito
 from src.series.catalogo import nombre_concepto
 from src.series.consultas import ConsultaSeries, Resumen, Serie, Variacion
@@ -31,6 +31,8 @@ MOTIVOS_ABSTENCION = {
     "consejo": "la pregunta pide un consejo personal o financiero, fuera del alcance",
     "fuera_de_tema": "la pregunta queda fuera de lo que cubren las fuentes",
     "sin_evidencias": "no se ha encontrado ningún documento relevante ni dato aplicable",
+    # El LLM de redacción ha recibido evidencias, pero ninguna responde a la pregunta.
+    "evidencias_no_responden": "las evidencias encontradas no responden a la pregunta",
 }
 MAX_PAISES_COMPOSICION = 30
 
@@ -65,6 +67,7 @@ class EvidenciaCifra:
     datos: list[tuple[int, float]]
     faltan: list[int]
     calculo: str = ""         # resultado y fórmula de variaciones y resúmenes
+    nota: str = ""            # aviso si el dato sustituye a otro que no existe
 
 
 @dataclass
@@ -118,6 +121,8 @@ def texto_evidencias(p: Paquete) -> str:
             lineas.append(f"Años sin dato: {rangos(c.faltan)}.")
         if c.calculo:
             lineas.append(f"Cálculo: {c.calculo}.")
+        if c.nota:
+            lineas.append(f"Nota: {c.nota}")
         bloques.append("\n".join(lineas))
     if p.no_disponibles:
         bloques.append("DATOS NO DISPONIBLES (declararlos en la respuesta): " + "; ".join(p.no_disponibles) + ".")
@@ -223,26 +228,51 @@ def _formula_resumen(r: Resumen) -> str:
             f"máximo {formato_valor(r.maximo[1] / factor)} en {r.maximo[0]} ({r.formula})")
 
 
+def _nota_alternativa(c: ConsultaSerie) -> str:
+    if not c.alternativa_de:
+        return ""
+    return (f"no existe el dato pedido ({nombre_concepto(c.alternativa_de)}); se ofrece en su lugar "
+            f"{nombre_concepto(c.concepto)}, que no es lo mismo. Da este dato y aclara en la respuesta la diferencia.")
+
+
+def _cifras_de(c: ConsultaSerie, ambito_id: str, desde: int, hasta: int, series_db: ConsultaSeries) -> list[EvidenciaCifra]:
+    if c.operacion == "variacion":
+        cifras = [_cifra(v.serie, c, series_db, _formula_variacion(v))
+                  for v in series_db.variacion(c.concepto, ambito_id, desde, hasta)]
+    elif c.operacion == "resumen":
+        cifras = [_cifra(r.serie, c, series_db, _formula_resumen(r))
+                  for r in series_db.resumen(c.concepto, ambito_id, desde, hasta)]
+    else:  # valor, serie y comparar: los datos tal cual
+        cifras = [_cifra(s, c, series_db) for s in series_db.series(c.concepto, ambito_id, desde, hasta)]
+    for cifra in cifras:
+        cifra.nota = _nota_alternativa(c)
+    return cifras
+
+
 def evidencias_cifras(interp: Interpretacion, series_db: ConsultaSeries) -> tuple[list[EvidenciaCifra], list[str]]:
     cifras, no_disponibles = [], []
-    primer_anio = ANIO_INICIO_ALCANCE
-    for c in interp.consultas_series:
-        desde, hasta = _periodo(c, primer_anio)
+    # Primero lo pedido y después las alternativas, para no repetir un dato que ya se pidió.
+    pendientes = sorted(interp.consultas_series, key=lambda c: c.alternativa_de is not None)
+    vistas = set()
+    while pendientes:
+        c = pendientes.pop(0)
+        desde, hasta = _periodo(c, ANIO_INICIO_ALCANCE)
+        hay_datos = False
         for ambito_id in c.ambitos:
-            nombre = nombre_ambito(ambito_id, series_db.ambito(ambito_id)["nombre"])
-            if c.operacion == "variacion":
-                encontradas = [_cifra(v.serie, c, series_db, _formula_variacion(v))
-                               for v in series_db.variacion(c.concepto, ambito_id, desde, hasta)]
-            elif c.operacion == "resumen":
-                encontradas = [_cifra(r.serie, c, series_db, _formula_resumen(r))
-                               for r in series_db.resumen(c.concepto, ambito_id, desde, hasta)]
-            else:  # valor, serie y comparar: los datos tal cual
-                encontradas = [_cifra(s, c, series_db) for s in series_db.series(c.concepto, ambito_id, desde, hasta)]
-            if encontradas:
+            clave = (c.concepto, c.operacion, ambito_id, desde, hasta)
+            if c.alternativa_de and clave in vistas:
+                continue
+            vistas.add(clave)
+            if encontradas := _cifras_de(c, ambito_id, desde, hasta, series_db):
                 cifras.extend(encontradas)
+                hay_datos = True
             else:
+                nombre = nombre_ambito(ambito_id, series_db.ambito(ambito_id)["nombre"])
                 periodo = str(desde) if desde == hasta else f"{desde}-{hasta}"
                 no_disponibles.append(f"{nombre_concepto(c.concepto)} de {nombre} en {periodo}")
+        # El concepto existe para el ámbito, pero no en esos años (p. ej. PIB total antes de 1960).
+        if not hay_datos and not c.alternativa_de and (alternativa := ALTERNATIVAS.get(c.concepto)):
+            pendientes.append(ConsultaSerie(alternativa, c.operacion, c.ambitos, c.desde, c.hasta, c.concepto))
     for n, cifra in enumerate(cifras, 1):
         cifra.id = f"N{n}"
     return cifras, no_disponibles

@@ -1,5 +1,7 @@
 """Pruebas del paquete de evidencias que no necesitan modelos ni OpenAI."""
 
+import pytest
+
 from src.consulta.evidencias import EvidenciaCifra, Paquete, formato_valor, montar_paquete, rangos, texto_evidencias
 from src.llm.interpretar import Interpretacion
 
@@ -105,3 +107,36 @@ def test_registro_jsonl_de_una_abstencion(tmp_path):
     assert linea == entrada
     assert linea["abstencion"] and linea["motivo_abstencion"] == "actualidad" and linea["redaccion"] is None
     assert set(linea["prompts"]) == {"interpretar", "redactar"}
+
+
+@pytest.mark.parametrize("ambito, anio", [("SUN", 1986), ("ESP", 1935)])
+def test_sin_pib_total_se_ofrece_el_pib_por_habitante_con_aviso(ruta_series, ambito, anio):
+    """La URSS no tiene PIB total en ningún año; España lo tiene, pero desde 1960."""
+    from src.llm.interpretar import ConsultaSerie, validar
+    from src.series.consultas import ConsultaSeries
+
+    i = _interp("cuantitativa")
+    i.consultas_series = [ConsultaSerie(c, "valor", [ambito], anio, anio) for c in ("pib_nominal", "pib_real")]
+    db = ConsultaSeries(ruta_series)
+    try:
+        p = montar_paquete(validar(i), buscador=None, series_db=db)
+    finally:
+        db.cerrar()
+    # Una sola vez, aunque sustituya a los dos conceptos pedidos, y lo pedido sigue declarado.
+    assert [c.concepto for c in p.cifras] == ["pib_por_habitante_real"]
+    assert "no es lo mismo" in p.cifras[0].nota and "Nota: no existe el dato pedido" in texto_evidencias(p)
+    assert len([n for n in p.no_disponibles if "PIB" in n]) == 2
+
+
+def test_si_hay_pib_total_no_se_ofrece_alternativa(ruta_series):
+    from src.llm.interpretar import ConsultaSerie, validar
+    from src.series.consultas import ConsultaSeries
+
+    i = _interp("cuantitativa")
+    i.consultas_series = [ConsultaSerie("pib_real", "valor", ["ESP"], 1990, 1990)]
+    db = ConsultaSeries(ruta_series)
+    try:
+        p = montar_paquete(validar(i), buscador=None, series_db=db)
+    finally:
+        db.cerrar()
+    assert {c.concepto for c in p.cifras} == {"pib_real"} and not p.cifras[0].nota

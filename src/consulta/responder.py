@@ -194,7 +194,7 @@ def responder(pregunta: str, buscador: Buscador, series_db: ConsultaSeries) -> R
         redaccion = redactar(pregunta, evidencias, esfuerzo=esfuerzo)
     tiempos["redactar"] = time.perf_counter() - t
     if redaccion.sin_evidencia_suficiente or not redaccion.respuesta.strip():
-        return abstenerse("sin_evidencias", redaccion)
+        return abstenerse("evidencias_no_responden", redaccion)
 
     avisos = comprobar_citas(redaccion.respuesta, paquete)
     # Los números de la pregunta también valen (p. ej. el año de una premisa que se corrige).

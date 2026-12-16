@@ -36,6 +36,13 @@ OPERACIONES = {
     "resumen": "media, mínimo y máximo de un periodo",
     "comparar": "la evolución de varios ámbitos en el mismo periodo",
 }
+# Si un concepto no tiene datos, se ofrece este otro, avisando de que no es lo mismo. El PIB
+# total empieza en 1960; antes (y para países desaparecidos) solo hay PIB por habitante.
+ALTERNATIVAS = {
+    "pib_nominal": "pib_por_habitante_real",
+    "pib_real": "pib_por_habitante_real",
+    "pib_por_habitante_nominal": "pib_por_habitante_real",
+}
 NOMBRES_FUENTE = {"bm": "Banco Mundial", "fmi": "FMI", "mpd": "Maddison Project"}
 
 INSTRUCCIONES = """\
@@ -190,6 +197,7 @@ class ConsultaSerie:
     ambitos: list[str]
     desde: int | None
     hasta: int | None
+    alternativa_de: str | None = None  # concepto pedido, si este lo sustituye (ver ALTERNATIVAS)
 
 
 @dataclass
@@ -287,7 +295,13 @@ def validar(interp: Interpretacion, datos: dict[str, set[str]] | None = None,
             interp.datos_no_disponibles.append(
                 f"{nombre_concepto(c.concepto)} de {', '.join(nombres.get(a, a) for a in pedidos)}")
             av.append(f"consulta descartada ({c.concepto}, {c.operacion}): ningún ámbito tiene datos")
-            continue
+            # El concepto que lo sustituye se añade como una consulta más.
+            alternativa = ALTERNATIVAS.get(c.concepto)
+            con_datos = [a for a in ampliados if alternativa in datos.get(a, set())]
+            if not con_datos:
+                continue
+            av.append(f"{c.concepto}: se ofrece {alternativa} en su lugar")
+            c = ConsultaSerie(alternativa, c.operacion, con_datos, c.desde, c.hasta, c.concepto)
         c.ambitos = con_datos
         clave = (c.concepto, c.operacion, frozenset(c.ambitos), c.desde, c.hasta)
         if clave in {(v.concepto, v.operacion, frozenset(v.ambitos), v.desde, v.hasta) for v in validas}:
